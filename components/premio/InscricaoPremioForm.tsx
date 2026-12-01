@@ -10,6 +10,8 @@ import {
   PREMIO_ARQUIVOS,
   PREMIO_CATEGORIAS,
   PREMIO_PIX_INSTITUTO,
+  PREMIO_WHATSAPP_ESTORNO,
+  PREMIO_WHATSAPP_ESTORNO_LINK,
   PREMIO_VALOR_CENTAVOS,
   arquivosDaForma,
   extensaoDoArquivo,
@@ -34,6 +36,8 @@ export default function InscricaoPremioForm() {
   const [forma, setForma] = useState<FormaPagamentoPremio>("cartao");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
+  // Trocar esta chave remonta o widget do anti-robô (sem mexer nos campos nem nos arquivos já escolhidos).
+  const [chaveVerificacao, setChaveVerificacao] = useState(0);
   const [enviando, setEnviando] = useState("");
   const [enviado, setEnviado] = useState(false);
 
@@ -227,9 +231,28 @@ export default function InscricaoPremioForm() {
         </div>
       ))}
 
-      <TurnstileWidget />
+      <TurnstileWidget key={chaveVerificacao} />
 
-      {erro && <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "12px 14px", borderRadius: "6px", fontSize: "14px" }}>{erro}</div>}
+      {erro === MENSAGEM_VERIFICACAO_INDISPONIVEL ? (
+        // A verificação anti-robô não carregou (bloqueador, navegador interno do Instagram/WhatsApp...): dá uma saída à pessoa.
+        <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "12px 14px", borderRadius: "6px", fontSize: "14px", lineHeight: 1.55 }}>
+          <div>{erro}</div>
+          <div style={{ marginTop: "10px", color: "#444" }}>
+            Se não conseguir, fale com a organização pelo WhatsApp{" "}
+            <a href={PREMIO_WHATSAPP_ESTORNO_LINK} target="_blank" rel="noopener noreferrer" style={{ color: "#002776", fontWeight: 600, textDecoration: "underline" }}>{PREMIO_WHATSAPP_ESTORNO}</a>
+            : a equipe pode cadastrar a sua inscrição manualmente.
+          </div>
+          <button
+            type="button"
+            onClick={() => { setChaveVerificacao((k) => k + 1); setErro(""); }}
+            style={{ marginTop: "12px", background: "white", color: "#002776", border: "1px solid #002776", padding: "9px 18px", borderRadius: "6px", fontSize: "14px", fontWeight: 600, cursor: "pointer" }}
+          >
+            Tentar de novo
+          </button>
+        </div>
+      ) : (
+        erro && <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "12px 14px", borderRadius: "6px", fontSize: "14px" }}>{erro}</div>
+      )}
       <button
         type="submit"
         disabled={!!enviando}

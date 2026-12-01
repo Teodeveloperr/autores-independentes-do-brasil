@@ -112,6 +112,34 @@ atualizações (`updateMany`) e passe um `timeout` maior. Uma transação que es
 - **Turnstile local**: sem `TURNSTILE_SECRET_KEY` a verificação é pulada; ou use as chaves públicas de teste da Cloudflare.
 - Antes de qualquer teste que grave dados, confirme **para qual banco** o `.env.local` aponta.
 
+## Formulários com anti-robô (Cloudflare Turnstile)
+
+**Regra:** todo formulário público usa o componente `components/TurnstileWidget.tsx` (cadastro, contrato da Bienal, kit, impressão,
+prêmio). **Nunca** coloque um `<div class="cf-turnstile">` solto: o modo automático da Cloudflare só procura os campos **uma vez**,
+quando o script carrega. Quem chega ao formulário clicando dentro do site (sem recarregar a página, como no botão "Participar" da
+home) ficava sem widget e sem token, e o envio era recusado ("Não conseguimos carregar a verificação anti-robô"). O componente monta
+o widget de forma explícita. O pop-up do e-book tem a sua própria montagem explícita (`EbookLeadPopup`).
+
+**Roteiro antes de publicar qualquer mudança em formulário** (teste sempre os dois primeiros, foi o que faltou em 01/12/2026):
+1. Abrir o **link direto** do formulário e esperar o quadradinho "Confirme que você é humano" ficar verde.
+2. Chegar ao formulário **clicando pela home** (sem recarregar) e conferir que o quadradinho também aparece e fica verde.
+3. Repetir numa **janela anônima** (sem extensões) e, se possível, **abrindo o link pelo navegador interno do Instagram/WhatsApp**,
+   que costuma bloquear a verificação.
+4. No navegador (F12, Console), conferir que não há erro vermelho da Cloudflare (`TurnstileError`).
+5. Depois do deploy, olhar no painel da Cloudflare (**Turnstile → widget → Analytics**) se as verificações concluídas não caíram.
+
+**Como saber se está quebrado:** no formulário, o campo escondido `input[name="cf-turnstile-response"]` precisa existir **dentro do
+form** e, passados alguns segundos, ter valor. No prêmio, quando a verificação não carrega, a pessoa vê o aviso com o WhatsApp da
+organização e o botão "Tentar de novo" (que remonta o widget sem perder os arquivos escolhidos).
+
+**Em desenvolvimento (`localhost`) o Turnstile não valida** (a chave só vale para os domínios de produção). Para testar o envio local,
+suba o `next dev` com `TURNSTILE_SECRET_KEY` e `NEXT_PUBLIC_TURNSTILE_SITE_KEY` **vazias** (no PowerShell, atribuir vazio apaga a
+variável: use um `node -e` que define `process.env.X = ''` antes de iniciar o Next). Sem a chave, o servidor pula a verificação.
+
+**Cloudflare:** o widget está na conta `Contato@autoresdobrasil.com.br`, com os domínios `autoresdobrasil.com.br` e
+`www.autoresdobrasil.com.br` autorizados (o site abre pelos dois). O **DNS** do domínio está numa outra conta do Cloudflare (servidores
+`dion` e `peaches`): não readicione o domínio na conta `Contato@` nem troque servidores de nomes sem combinar, para não derrubar o site e o e-mail.
+
 ## Painel do administrador (`/admin`)
 
 Visão geral · Agenda do Coletivo · Oportunidades · Galeria · Blog · Talk Show · Chat da Comunidade · **Autores** (criar, suspender,
