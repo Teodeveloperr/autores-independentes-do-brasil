@@ -420,3 +420,7 @@ img {
 @media (max-width: 640px) {
   .ebook-lead-capa { display: none; }
 }
+
+/* Ícone do Instagram no menu: acende na cor do site ao passar o mouse ou focar. */
+.icone-social { transition: color 0.15s; }
+.icone-social:hover, .icone-social:focus-visible { color: #009B3A !important; }

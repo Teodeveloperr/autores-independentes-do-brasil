@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
-type NavLink = { key: string; label: string; href: string; active?: boolean };
+type NavLink = { key: string; label: string; href: string; active?: boolean; externo?: boolean; icone?: ReactNode };
 type NavGroup = { label: string; items: NavLink[] };
 
 export default function MobileNavPanel({
@@ -46,16 +46,20 @@ export default function MobileNavPanel({
             {group.label && (
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#999", letterSpacing: "0.5px" }}>{group.label}</div>
             )}
-            {group.items.map((l) => (
-              <Link
-                key={l.key}
-                href={l.href}
-                onClick={() => setOpen(false)}
-                style={{ color: l.active ? "#009B3A" : "#262626", fontWeight: l.active ? 600 : 500, fontSize: "15px", paddingLeft: group.label ? "8px" : 0 }}
-              >
-                {l.label}
-              </Link>
-            ))}
+            {group.items.map((l) => {
+              const estilo = { color: l.active ? "#009B3A" : "#262626", fontWeight: l.active ? 600 : 500, fontSize: "15px", paddingLeft: group.label ? "8px" : 0 };
+              // Link para fora do site (Instagram): abre em outra aba e mostra o ícone ao lado do nome.
+              return l.externo ? (
+                <a key={l.key} href={l.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} style={{ ...estilo, display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                  {l.icone}
+                  {l.label}
+                </a>
+              ) : (
+                <Link key={l.key} href={l.href} onClick={() => setOpen(false)} style={estilo}>
+                  {l.label}
+                </Link>
+              );
+            })}
           </div>
         ))}
         <Link

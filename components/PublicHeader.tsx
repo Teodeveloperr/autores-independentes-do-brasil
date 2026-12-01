@@ -1,3 +1,4 @@
+import InstagramLink, { INSTAGRAM_URL, InstagramGlifo } from "@/components/InstagramIcone";
 import Link from "next/link";
 import Image from "next/image";
 import { getCurrentAuthor, getCurrentAdmin } from "@/lib/auth";
@@ -81,6 +82,7 @@ export default async function PublicHeader({
     ...(author ? [{ key: "painel", label: "MEU PAINEL", href: "/painel", active: false }] : []),
     ...(admin ? [{ key: "admin", label: "PAINEL ADMIN", href: "/admin", active: false }] : []),
     { key: "carrinho", label: "🛒 CARRINHO", href: "/carrinho", active: false },
+    { key: "instagram", label: "INSTAGRAM", href: INSTAGRAM_URL, active: false, externo: true, icone: <InstagramGlifo tamanho={18} /> },
   ];
 
   const mobileGroups = [
@@ -158,6 +160,7 @@ export default async function PublicHeader({
           </Link>
         )}
         <CartBadge style={{ fontWeight: 600 }} />
+        <InstagramLink />
       </nav>
       <Link
         href={resolvedCta.href}
