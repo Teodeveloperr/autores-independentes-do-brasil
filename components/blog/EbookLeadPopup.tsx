@@ -5,6 +5,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { pedirEbookGuia } from "@/app/blog/ebook-actions";
 import { EBOOK_GUIA, validarLeadEbook } from "@/lib/ebookLead";
+import { INSTAGRAM_URL, InstagramGlifo } from "@/components/InstagramIcone";
 
 // Pop-up de captação do e-book gratuito (blog): pede nome, e-mail e WhatsApp e libera o download.
 // Abre sozinho em TODA visita à home, 2 segundos depois da entrada: não guarda nada no navegador para
@@ -157,9 +158,13 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
           ×
         </button>
 
-        <div className="ebook-lead-capa" style={{ background: "#002776", padding: "28px 24px", alignItems: "center", justifyContent: "center", flex: "0 0 270px" }}>
+        <div className="ebook-lead-capa" style={{ background: "#002776", padding: "28px 24px", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "18px", flex: "0 0 270px" }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- capa do e-book, imagem fixa e já otimizada */}
           <img src="/ebook-capa.jpg" alt={`Capa do e-book ${EBOOK_GUIA.titulo}`} width={320} height={451} style={{ width: "100%", height: "auto", borderRadius: "4px", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }} />
+          <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="ebook-lead-ig" style={{ display: "inline-flex", alignItems: "center", gap: "8px", color: "white", fontSize: "14px", fontWeight: 600, textDecoration: "none" }}>
+            <InstagramGlifo tamanho={22} />
+            Siga-nos no Instagram
+          </a>
         </div>
 
         <div style={{ flex: 1, padding: "28px 28px 24px", minWidth: 0 }}>
@@ -219,6 +224,11 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
               >
                 {enviando ? "Liberando..." : "Quero baixar o e-book"}
               </button>
+              {/* No celular a coluna da capa some; o convite do Instagram aparece aqui, embaixo do botão. */}
+              <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="ebook-lead-ig-celular" style={{ alignItems: "center", justifyContent: "center", gap: "8px", color: "#002776", fontSize: "13px", fontWeight: 600, textDecoration: "none" }}>
+                <InstagramGlifo tamanho={18} />
+                Siga-nos no Instagram
+              </a>
             </form>
           )}
         </div>

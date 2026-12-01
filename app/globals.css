@@ -417,8 +417,11 @@ img {
 
 /* Pop-up do e-book gratuito (components/blog/EbookLeadPopup.tsx): a capa só aparece em telas largas. */
 .ebook-lead-capa { display: flex; }
+.ebook-lead-ig-celular { display: none; }
+.ebook-lead-ig:hover { text-decoration: underline !important; }
 @media (max-width: 640px) {
   .ebook-lead-capa { display: none; }
+  .ebook-lead-ig-celular { display: flex; }
 }
 
 /* Ícone do Instagram no menu: acende na cor do site ao passar o mouse ou focar. */
