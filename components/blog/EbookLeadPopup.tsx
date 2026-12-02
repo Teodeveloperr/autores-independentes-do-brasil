@@ -322,7 +322,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
             <form className="ebook-lead-form" onSubmit={enviar} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "1.5px", color: "#009B3A", textTransform: "uppercase" }}>E-book gratuito</div>
               <h2 id="ebook-lead-titulo" style={{ fontSize: "22px", fontWeight: 700, color: "#002776", margin: 0, lineHeight: 1.2, paddingRight: "28px" }}>
-                {EBOOK_GUIA.titulo}
+                Participe do Coletivo que valoriza o autor independente
               </h2>
               <p style={{ fontSize: "13px", lineHeight: 1.5, color: "#262626", margin: "0 0 2px" }}>
                 Do texto ao livro pronto, da impressão à divulgação, e como o Coletivo Autores do Brasil pode ajudar na sua jornada. Preencha e baixe agora.
