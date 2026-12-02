@@ -294,7 +294,7 @@ model Order {
   confirmadoEm         DateTime?
 
   // Código de rastreio informado pelo autor ao marcar o pedido como "Enviado" (vai por e-mail ao comprador).
-  codigoRastreio       String?
+  codigoRastreio String?
 
   acessosEbook AcessoEbook[]
 
@@ -868,6 +868,15 @@ model LeadEbook {
   downloads      Int      @default(1)
   createdAt      DateTime @default(now())
   ultimoPedidoEm DateTime @default(now())
+
+  // Perfil escolhido no pop-up (ver PERFIS_LEAD em lib/ebookLead.ts): autor, ilustrador, leitor etc. Vazio nos
+  // leads antigos, de antes do filtro. Autores e profissionais do livro recebem o link do grupo do coletivo.
+  perfil          String?
+  uf              String?
+  instagram       String?
+  // Respostas opcionais da segunda tela (livros publicados, etapa, dificuldade, serviço, como conheceu...).
+  respostas       Json?
+  grupoLiberadoEm DateTime?
 
   @@unique([email, ebook])
   @@index([createdAt])

@@ -169,6 +169,16 @@ a lista, a busca e o CSV estão no admin, em **Leads do e-book**.
   ela fechou ou já baixou (decisão do negócio). Não aparece no blog. Para voltar a silenciar quem fechou/baixou, é preciso reintroduzir
   essa marca no `EbookLeadPopup`.
 - Anti-robô (Turnstile) e limite de tentativas valem aqui como no resto do site. O Turnstile só funciona no domínio de produção.
+- **Perfil e grupo do WhatsApp**: o formulário pergunta o perfil (`PERFIS_LEAD` em `lib/ebookLead.ts`). Autor com livro publicado informa o(s)
+  título(s) e "Outro" informa a área (ficam em `LeadEbook.respostas`). Todos os perfis, **menos Leitor(a)**, têm direito ao grupo do
+  coletivo: o botão muda para "Baixar e-book e participar do grupo...", o download começa sozinho e abre um segundo pop-up com o link.
+  Leitor(a) só baixa o e-book.
+- O link do grupo vem da variável de ambiente **`GRUPO_COLETIVO_URL`** (formato `https://chat.whatsapp.com/...`), só no servidor: nunca
+  vai no código nem no JavaScript da página. Sem ela em produção, o pop-up mostra "convite sendo preparado" e o servidor registra erro.
+  Para trocar o link do grupo, mude a variável na Vercel e faça um novo deploy. O grupo é um só, moderado pelo coletivo.
+- Segunda tela opcional (depois do cadastro): perguntas por perfil, estado, Instagram e como conheceu o coletivo. Só aceita valores das
+  listas de `lib/ebookLead.ts`; é gravada com uma chave assinada de 1 h entregue junto com o download (`chaveDoComplemento`).
+  O admin mostra perfil e respostas, filtra por perfil e conta quem recebeu o link do grupo.
 
 ## Mercado Pago (legado)
 

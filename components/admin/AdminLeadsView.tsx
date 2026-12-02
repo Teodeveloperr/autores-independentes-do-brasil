@@ -2,10 +2,31 @@
 
 import { useState } from "react";
 import { baixarCsv } from "@/lib/csv";
+import { PERFIS_LEAD, perfilDoLead } from "@/lib/ebookLead";
 import type { LeadEbookRow } from "./types";
 
 const card: React.CSSProperties = { background: "white", borderRadius: "10px", padding: "20px" };
 const sp = { timeZone: "America/Sao_Paulo" } as const;
+
+/** Respostas opcionais da segunda tela, em texto corrido ("Etapa: Revisando · Dificuldade: Vender"). */
+const ROTULOS_RESPOSTAS: Record<string, string> = {
+  comoConheceu: "Conheceu por",
+  livros: "Livros publicados",
+  formaPublicacao: "Publicou",
+  genero: "Gênero",
+  etapa: "Etapa",
+  dificuldade: "Dificuldade",
+  servico: "Serviço",
+  titulos: "Livros",
+  areaOutro: "Área",
+};
+function respostasEmTexto(respostas: unknown): string {
+  if (!respostas || typeof respostas !== "object") return "";
+  return Object.entries(respostas as Record<string, unknown>)
+    .filter(([k, v]) => k in ROTULOS_RESPOSTAS && typeof v === "string" && v)
+    .map(([k, v]) => `${ROTULOS_RESPOSTAS[k]}: ${v}`)
+    .join(" · ");
+}
 
 function dataHora(d: Date): string {
   return new Date(d).toLocaleString("pt-BR", { ...sp, dateStyle: "short", timeStyle: "short" });
@@ -22,19 +43,26 @@ function linkWhatsapp(numero: string): string | null {
 // Uma linha por pessoa: pedir de novo atualiza os dados e soma em "Downloads".
 export default function AdminLeadsView({ leads }: { leads: LeadEbookRow[] }) {
   const [busca, setBusca] = useState("");
+  const [perfil, setPerfil] = useState("");
 
   const hoje = new Date().toLocaleDateString("pt-BR", sp);
   const hojeQtd = leads.filter((l) => new Date(l.createdAt).toLocaleDateString("pt-BR", sp) === hoje).length;
   const totalDownloads = leads.reduce((s, l) => s + l.downloads, 0);
 
   const termo = busca.trim().toLowerCase();
-  const lista = leads.filter((l) => !termo || [l.nome, l.email, l.whatsapp].some((t) => t.toLowerCase().includes(termo)));
+  const lista = leads.filter(
+    (l) =>
+      (!perfil || (perfil === "sem" ? !l.perfil : l.perfil === perfil)) &&
+      (!termo || [l.nome, l.email, l.whatsapp, l.instagram ?? ""].some((t) => t.toLowerCase().includes(termo)))
+  );
+  const rotuloPerfil = (id: string | null) => (id ? perfilDoLead(id)?.rotulo ?? id : "Antes do filtro");
+  const noGrupo = leads.filter((l) => l.grupoLiberadoEm).length;
 
   function exportar() {
     baixarCsv(
       "leads-ebook.csv",
-      ["Nº", "Cadastro", "Nome", "E-mail", "WhatsApp", "Origem", "Downloads", "Último pedido"],
-      lista.map((l) => [l.numero, dataHora(l.createdAt), l.nome, l.email, l.whatsapp, l.origem ?? "", l.downloads, dataHora(l.ultimoPedidoEm)])
+      ["Nº", "Cadastro", "Nome", "E-mail", "WhatsApp", "Perfil", "UF", "Instagram", "Link do grupo liberado", "Respostas", "Origem", "Downloads", "Último pedido"],
+      lista.map((l) => [l.numero, dataHora(l.createdAt), l.nome, l.email, l.whatsapp, rotuloPerfil(l.perfil), l.uf ?? "", l.instagram ?? "", l.grupoLiberadoEm ? "sim" : "não", respostasEmTexto(l.respostas), l.origem ?? "", l.downloads, dataHora(l.ultimoPedidoEm)])
     );
   }
 
@@ -50,6 +78,7 @@ export default function AdminLeadsView({ leads }: { leads: LeadEbookRow[] }) {
           ["Pessoas cadastradas", leads.length],
           ["Hoje", hojeQtd],
           ["Downloads no total", totalDownloads],
+          ["Receberam o link do grupo", noGrupo],
         ].map(([rotulo, valor]) => (
           <div key={rotulo} style={card}>
             <div style={{ fontSize: "36px", fontWeight: 700, color: "#002776" }}>{valor}</div>
@@ -64,9 +93,16 @@ export default function AdminLeadsView({ leads }: { leads: LeadEbookRow[] }) {
             type="search"
             value={busca}
             onChange={(ev) => setBusca(ev.target.value)}
-            placeholder="Buscar por nome, e-mail ou WhatsApp"
+            placeholder="Buscar por nome, e-mail, WhatsApp ou Instagram"
             style={{ flex: "1 1 240px", padding: "10px 12px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "14px" }}
           />
+          <select value={perfil} onChange={(ev) => setPerfil(ev.target.value)} style={{ padding: "10px 12px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "14px" }}>
+            <option value="">Todos os perfis</option>
+            {PERFIS_LEAD.map((p) => (
+              <option key={p.id} value={p.id}>{p.rotulo} ({leads.filter((l) => l.perfil === p.id).length})</option>
+            ))}
+            <option value="sem">Antes do filtro ({leads.filter((l) => !l.perfil).length})</option>
+          </select>
           <button onClick={exportar} disabled={lista.length === 0} style={{ background: "#009B3A", color: "white", border: "none", padding: "10px 18px", borderRadius: "6px", fontWeight: 600, fontSize: "14px" }}>
             Exportar CSV ({lista.length})
           </button>
@@ -79,7 +115,7 @@ export default function AdminLeadsView({ leads }: { leads: LeadEbookRow[] }) {
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
               <thead>
                 <tr style={{ textAlign: "left", color: "#666" }}>
-                  {["Nº", "Cadastro", "Nome", "E-mail", "WhatsApp", "Origem", "Downloads"].map((h) => (
+                  {["Nº", "Cadastro", "Nome", "E-mail", "WhatsApp", "Perfil", "Respostas", "Downloads"].map((h) => (
                     <th key={h} style={{ padding: "8px 10px", borderBottom: "2px solid #EEE" }}>{h}</th>
                   ))}
                 </tr>
@@ -100,7 +136,13 @@ export default function AdminLeadsView({ leads }: { leads: LeadEbookRow[] }) {
                           l.whatsapp
                         )}
                       </td>
-                      <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE", color: "#666" }}>{l.origem ?? "-"}</td>
+                      <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE" }}>
+                        {rotuloPerfil(l.perfil)}
+                        {l.grupoLiberadoEm && <div style={{ fontSize: "11px", color: "#007A2E" }}>👥 recebeu o link do grupo</div>}
+                      </td>
+                      <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE", color: "#555", fontSize: "12px", maxWidth: "260px" }}>
+                        {[l.uf, l.instagram ? `@${l.instagram}` : "", respostasEmTexto(l.respostas)].filter(Boolean).join(" · ") || "-"}
+                      </td>
                       <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE" }}>{l.downloads}</td>
                     </tr>
                   );

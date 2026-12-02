@@ -3,17 +3,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
-import { pedirEbookGuia } from "@/app/blog/ebook-actions";
-import { EBOOK_GUIA, validarLeadEbook } from "@/lib/ebookLead";
+import { complementarLeadEbook, pedirEbookGuia, type ResultadoPedidoEbook } from "@/app/blog/ebook-actions";
+import {
+  EBOOK_GUIA,
+  GENEROS,
+  OPCOES_COMO_CONHECEU,
+  OPCOES_DIFICULDADE,
+  OPCOES_ETAPA,
+  OPCOES_FORMA_PUBLICACAO,
+  OPCOES_LIVROS_PUBLICADOS,
+  PERFIS_LEAD,
+  UFS,
+  validarLeadEbook,
+  type RespostasExtrasLead,
+} from "@/lib/ebookLead";
 import { INSTAGRAM_URL, InstagramGlifo } from "@/components/InstagramIcone";
 
-// Pop-up de captação do e-book gratuito (blog): pede nome, e-mail e WhatsApp e libera o download.
-// Abre sozinho em TODA visita à home, 2 segundos depois da entrada: não guarda nada no navegador para
-// "lembrar" que a pessoa fechou ou já baixou (decisão do negócio: máxima captação).
+// Pop-up de captação do e-book gratuito: pede nome, e-mail, WhatsApp e PERFIL (autor, ilustrador, leitor...), libera o download e,
+// para autores e profissionais do livro, também o link do grupo do coletivo. Depois, uma segunda tela opcional com perguntas
+// para conhecer melhor a pessoa. Abre sozinho em TODA visita à home, 2 segundos depois da entrada: não guarda nada no navegador
+// para "lembrar" que a pessoa fechou ou já baixou (decisão do negócio: máxima captação).
 
-// Anti-robô (Cloudflare Turnstile). O widget "automático" só se monta nos campos que já existem quando o
-// script carrega: o pop-up nasce depois (e a home já carregou o script pelo formulário de contato), então
-// aqui o widget é montado de forma explícita, assim que o pop-up abre.
+// Anti-robô (Cloudflare Turnstile). O widget "automático" só se monta nos campos que já existem quando o script
+// carrega: o pop-up nasce depois (e a home já carregou o script), então aqui o widget é montado de forma explícita,
+// assim que o pop-up abre.
 type TurnstileApi = {
   render: (el: HTMLElement, opcoes: Record<string, unknown>) => string;
   reset: (id?: string) => void;
@@ -22,15 +35,38 @@ type TurnstileApi = {
 const turnstileApi = () => (window as unknown as { turnstile?: TurnstileApi }).turnstile;
 const SITE_KEY_TURNSTILE = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
-const campo: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "11px 12px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "14px", background: "white" };
+const campo: React.CSSProperties = { width: "100%", boxSizing: "border-box", padding: "10px 12px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "14px", background: "white" };
 const rotulo: React.CSSProperties = { display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "4px", color: "#262626" };
+
+/** Lista suspensa simples para as perguntas da segunda tela. */
+function Pergunta({ id, texto, valor, opcoes, onChange, vazio = "Escolha..." }: { id: string; texto: string; valor: string; opcoes: readonly string[]; onChange: (v: string) => void; vazio?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} style={rotulo}>{texto}</label>
+      <select id={id} value={valor} onChange={(ev) => onChange(ev.target.value)} style={campo}>
+        <option value="">{vazio}</option>
+        {opcoes.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: { origem: string; automatico?: boolean; esperaMs?: number }) {
   const [aberto, setAberto] = useState(false);
-  const [dados, setDados] = useState({ nome: "", email: "", whatsapp: "", aceite: false });
+  const [dados, setDados] = useState({ nome: "", email: "", whatsapp: "", perfil: "", aceite: false, detalhe: "" });
+  // Segundo pop-up, por cima do primeiro: o convite para o grupo (só para quem tem direito a ele).
+  const [grupoAberto, setGrupoAberto] = useState(false);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [link, setLink] = useState("");
+  // Resposta do servidor depois do cadastro: troca o formulário pela tela de "tudo certo" (download + grupo).
+  const [resultado, setResultado] = useState<ResultadoPedidoEbook | null>(null);
+  // Segunda tela (opcional).
+  const [extras, setExtras] = useState<RespostasExtrasLead>({});
+  const [extrasEnviando, setExtrasEnviando] = useState(false);
+  const [extrasErro, setExtrasErro] = useState("");
+  const [extrasOk, setExtrasOk] = useState(false);
   const botaoFecharRef = useRef<HTMLButtonElement>(null);
   const caixaTurnstileRef = useRef<HTMLDivElement>(null);
   const tokenTurnstileRef = useRef<string | null>(null);
@@ -47,7 +83,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
 
   // Monta o anti-robô quando o pop-up abre (espera o script da Cloudflare, se ainda não carregou).
   useEffect(() => {
-    if (!aberto || link || !SITE_KEY_TURNSTILE) return;
+    if (!aberto || resultado || !SITE_KEY_TURNSTILE) return;
     let cancelado = false;
     let tentativas = 0;
     let timer: number | undefined;
@@ -81,12 +117,16 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
       widgetIdRef.current = null;
       tokenTurnstileRef.current = null;
     };
-  }, [aberto, link]);
+  }, [aberto, resultado]);
 
   // Esc fecha; a página de trás não rola enquanto o pop-up está aberto.
   useEffect(() => {
     if (!aberto) return;
-    const aoTeclar = (ev: KeyboardEvent) => ev.key === "Escape" && fechar();
+    const aoTeclar = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      if (grupoAberto) setGrupoAberto(false);
+      else fechar();
+    };
     window.addEventListener("keydown", aoTeclar);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -95,7 +135,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
       window.removeEventListener("keydown", aoTeclar);
       document.body.style.overflow = overflow;
     };
-  }, [aberto, fechar]);
+  }, [aberto, fechar, grupoAberto]);
 
   async function enviar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -120,7 +160,8 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
         setErro(r.error ?? "Não foi possível liberar o e-book agora.");
         return;
       }
-      setLink(r.url);
+      setResultado(r);
+      setGrupoAberto(Boolean(r.grupoUrl || r.grupoIndisponivel));
       window.location.href = r.url; // começa o download sem sair da página
     } catch (err) {
       console.error("[ebook-lead] Falha no envio:", err);
@@ -130,12 +171,30 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
     }
   }
 
+  async function enviarExtras() {
+    if (!resultado?.chave || extrasEnviando) return;
+    setExtrasErro("");
+    setExtrasEnviando(true);
+    try {
+      const r = await complementarLeadEbook(resultado.chave, extras);
+      if (r.error || !r.ok) setExtrasErro(r.error ?? "Não foi possível guardar agora.");
+      else setExtrasOk(true);
+    } catch {
+      setExtrasErro("O envio falhou. Confira a sua conexão e tente de novo.");
+    } finally {
+      setExtrasEnviando(false);
+    }
+  }
+
   if (!aberto) return null;
 
   const set = (k: "nome" | "email" | "whatsapp") => (ev: React.ChangeEvent<HTMLInputElement>) => {
     setDados({ ...dados, [k]: ev.target.value });
     setErro("");
   };
+  const mudarExtra = (k: keyof RespostasExtrasLead) => (v: string) => setExtras((e) => ({ ...e, [k]: v }));
+  const perfilEscolhido = dados.perfil;
+  const ehLeitor = perfilEscolhido === "leitor";
 
   return (
     <div
@@ -146,7 +205,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
         role="dialog"
         aria-modal="true"
         aria-labelledby="ebook-lead-titulo"
-        style={{ background: "white", borderRadius: "12px", width: "100%", maxWidth: "760px", display: "flex", overflow: "hidden", position: "relative", boxShadow: "0 20px 60px rgba(0,0,0,0.35)", margin: "auto" }}
+        style={{ background: "white", borderRadius: "12px", width: "100%", maxWidth: "800px", display: "flex", overflow: "hidden", position: "relative", boxShadow: "0 20px 60px rgba(0,0,0,0.35)", margin: "auto" }}
       >
         <button
           ref={botaoFecharRef}
@@ -167,28 +226,105 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
           </a>
         </div>
 
-        <div style={{ flex: 1, padding: "28px 28px 24px", minWidth: 0 }}>
-          {link ? (
-            <div role="status">
-              <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "1.5px", color: "#009B3A", textTransform: "uppercase", marginBottom: "6px" }}>Tudo certo</div>
-              <h2 id="ebook-lead-titulo" style={{ fontSize: "22px", fontWeight: 700, color: "#002776", margin: "0 0 10px" }}>O seu e-book está a caminho</h2>
-              <p style={{ fontSize: "14px", lineHeight: 1.6, color: "#262626", margin: "0 0 18px" }}>
-                O download começou. Se não começar, use o botão abaixo. O link vale por algumas horas; depois é só pedir de novo.
-              </p>
-              <a href={link} style={{ display: "inline-block", background: "#009B3A", color: "white", padding: "13px 22px", borderRadius: "6px", fontSize: "15px", fontWeight: 700, textDecoration: "none" }}>
-                Baixar o e-book
-              </a>
-              <button type="button" onClick={() => setAberto(false)} style={{ display: "block", marginTop: "14px", background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
-                Fechar
-              </button>
+        <div style={{ flex: 1, padding: "26px 28px 22px", minWidth: 0 }}>
+          {resultado ? (
+            <div role="status" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div>
+                <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "1.5px", color: "#009B3A", textTransform: "uppercase", marginBottom: "4px" }}>Tudo certo</div>
+                <h2 id="ebook-lead-titulo" style={{ fontSize: "22px", fontWeight: 700, color: "#002776", margin: 0, lineHeight: 1.2, paddingRight: "28px" }}>O seu e-book está a caminho</h2>
+                <p style={{ fontSize: "13px", lineHeight: 1.55, color: "#444", margin: "8px 0 0" }}>
+                  O download começou. Se não começar, use o botão abaixo (o link vale por algumas horas).
+                </p>
+                <a href={resultado.url} style={{ display: "inline-block", marginTop: "10px", background: "#009B3A", color: "white", padding: "11px 20px", borderRadius: "6px", fontSize: "14px", fontWeight: 700, textDecoration: "none" }}>
+                  Baixar o e-book
+                </a>
+              </div>
+
+              {resultado.grupoUrl && (
+                <div style={{ background: "#F2F7F3", border: "1px solid #CFE5D6", borderRadius: "10px", padding: "14px 16px" }}>
+                  <div style={{ fontSize: "15px", fontWeight: 700, color: "#007A2E" }}>👥 Entre no grupo do Coletivo</div>
+                  <p style={{ fontSize: "13px", lineHeight: 1.5, color: "#444", margin: "6px 0 10px" }}>
+                    Converse com autores, ilustradores e profissionais do livro, troque experiências e divulgue o seu trabalho.
+                  </p>
+                  <a href={resultado.grupoUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", background: "#25D366", color: "#073B1C", padding: "11px 20px", borderRadius: "6px", fontSize: "14px", fontWeight: 700, textDecoration: "none" }}>
+                    Entrar no grupo do WhatsApp
+                  </a>
+                </div>
+              )}
+              {resultado.grupoIndisponivel && (
+                <div style={{ background: "#FEF6E7", borderRadius: "10px", padding: "12px 14px", fontSize: "13px", lineHeight: 1.5, color: "#7A5A12" }}>
+                  O convite para o grupo do Coletivo está sendo preparado. Siga o nosso Instagram para receber o link assim que ele estiver pronto.
+                </div>
+              )}
+              {!resultado.grupoUrl && !resultado.grupoIndisponivel && (
+                <div style={{ background: "#F2F4F8", borderRadius: "10px", padding: "12px 14px", fontSize: "13px", lineHeight: 1.5, color: "#444" }}>
+                  Acompanhe o Coletivo no Instagram para ver lançamentos, eventos e oportunidades para quem ama livros.
+                </div>
+              )}
+
+              {/* Segunda tela: opcional. */}
+              {resultado.chave && !extrasOk && (
+                <div style={{ borderTop: "1px solid #EEE", paddingTop: "12px" }}>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#002776" }}>Quer nos contar mais sobre você?</div>
+                  <p style={{ fontSize: "12px", color: "#777", margin: "2px 0 10px" }}>Opcional, leva um minuto e ajuda o coletivo a ajudar você.</p>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "10px" }}>
+                    {dados.perfil === "autor_publicado" && (
+                      <>
+                        <Pergunta id="ex-livros" texto="Quantos livros você já publicou?" valor={extras.livros ?? ""} opcoes={OPCOES_LIVROS_PUBLICADOS} onChange={mudarExtra("livros")} />
+                        <Pergunta id="ex-forma" texto="Como você publicou?" valor={extras.formaPublicacao ?? ""} opcoes={OPCOES_FORMA_PUBLICACAO} onChange={mudarExtra("formaPublicacao")} />
+                        <Pergunta id="ex-genero" texto="Qual é o seu gênero principal?" valor={extras.genero ?? ""} opcoes={GENEROS} onChange={mudarExtra("genero")} />
+                      </>
+                    )}
+                    {dados.perfil === "autor_iniciante" && (
+                      <>
+                        <Pergunta id="ex-etapa" texto="Em que etapa está o seu livro?" valor={extras.etapa ?? ""} opcoes={OPCOES_ETAPA} onChange={mudarExtra("etapa")} />
+                        <Pergunta id="ex-dificuldade" texto="Qual é a sua maior dificuldade?" valor={extras.dificuldade ?? ""} opcoes={OPCOES_DIFICULDADE} onChange={mudarExtra("dificuldade")} />
+                      </>
+                    )}
+                    {(dados.perfil === "ilustrador" || dados.perfil === "revisor_editor" || dados.perfil === "mercado") && (
+                      <div>
+                        <label htmlFor="ex-servico" style={rotulo}>Qual serviço você oferece?</label>
+                        <input id="ex-servico" type="text" maxLength={80} value={extras.servico ?? ""} onChange={(ev) => mudarExtra("servico")(ev.target.value)} placeholder="Ex.: capas, revisão, diagramação" style={campo} />
+                      </div>
+                    )}
+                    <Pergunta id="ex-uf" texto="Em que estado você mora?" valor={extras.uf ?? ""} opcoes={UFS} onChange={mudarExtra("uf")} />
+                    {!ehLeitor && (
+                      <div>
+                        <label htmlFor="ex-insta" style={rotulo}>Seu Instagram</label>
+                        <input id="ex-insta" type="text" maxLength={60} value={extras.instagram ?? ""} onChange={(ev) => mudarExtra("instagram")(ev.target.value)} placeholder="@seuusuario" style={campo} />
+                      </div>
+                    )}
+                    <Pergunta id="ex-como" texto="Como conheceu o Coletivo?" valor={extras.comoConheceu ?? ""} opcoes={OPCOES_COMO_CONHECEU} onChange={mudarExtra("comoConheceu")} />
+                  </div>
+                  {extrasErro && <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "8px 10px", borderRadius: "6px", fontSize: "12px", marginTop: "10px" }}>{extrasErro}</div>}
+                  <div style={{ display: "flex", gap: "10px", alignItems: "center", marginTop: "12px", flexWrap: "wrap" }}>
+                    <button type="button" onClick={enviarExtras} disabled={extrasEnviando} style={{ background: extrasEnviando ? "#8a98b8" : "#002776", color: "white", border: "none", padding: "10px 18px", borderRadius: "6px", fontSize: "14px", fontWeight: 700, cursor: extrasEnviando ? "wait" : "pointer" }}>
+                      {extrasEnviando ? "Enviando..." : "Enviar respostas"}
+                    </button>
+                    <button type="button" onClick={fechar} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", textDecoration: "underline", padding: 0 }}>
+                      Agora não
+                    </button>
+                  </div>
+                </div>
+              )}
+              {extrasOk && (
+                <div style={{ borderTop: "1px solid #EEE", paddingTop: "12px", fontSize: "14px", color: "#007A2E", fontWeight: 600 }}>
+                  ✓ Obrigado! Suas respostas foram enviadas.
+                  <div style={{ marginTop: "8px" }}>
+                    <button type="button" onClick={fechar} style={{ background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", textDecoration: "underline", padding: 0, fontWeight: 400 }}>
+                      Fechar
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
-            <form className="ebook-lead-form" onSubmit={enviar} style={{ display: "flex", flexDirection: "column", gap: "11px" }}>
+            <form className="ebook-lead-form" onSubmit={enviar} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "1.5px", color: "#009B3A", textTransform: "uppercase" }}>E-book gratuito</div>
               <h2 id="ebook-lead-titulo" style={{ fontSize: "22px", fontWeight: 700, color: "#002776", margin: 0, lineHeight: 1.2, paddingRight: "28px" }}>
                 {EBOOK_GUIA.titulo}
               </h2>
-              <p style={{ fontSize: "14px", lineHeight: 1.55, color: "#262626", margin: "0 0 4px" }}>
+              <p style={{ fontSize: "13px", lineHeight: 1.5, color: "#262626", margin: "0 0 2px" }}>
                 Do texto ao livro pronto, da impressão à divulgação, e como o Coletivo Autores do Brasil pode ajudar na sua jornada. Preencha e baixe agora.
               </p>
               <div>
@@ -203,6 +339,39 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
                 <label htmlFor="eb-whats" style={rotulo}>WhatsApp com DDD</label>
                 <input id="eb-whats" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} value={dados.whatsapp} onChange={set("whatsapp")} placeholder="(00) 00000-0000" style={campo} />
               </div>
+
+              <fieldset style={{ border: "none", padding: 0, margin: "2px 0 0" }}>
+                <legend style={rotulo}>Qual é o seu perfil?</legend>
+                <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                  {PERFIS_LEAD.map((p) => (
+                    <div key={p.id}>
+                      <label style={{ display: "flex", gap: "9px", alignItems: "center", fontSize: "13px", cursor: "pointer", padding: "7px 10px", borderRadius: "6px", border: `1px solid ${dados.perfil === p.id ? "#009B3A" : "#E0E0E0"}`, background: dados.perfil === p.id ? "#F2F7F3" : "white" }}>
+                        <input type="radio" name="ebook-perfil" value={p.id} checked={dados.perfil === p.id} onChange={() => { setDados({ ...dados, perfil: p.id, detalhe: "" }); setErro(""); }} style={{ flexShrink: 0 }} />
+                        {p.rotulo}
+                      </label>
+                      {dados.perfil === p.id && (p.id === "autor_publicado" || p.id === "outro") && (
+                        <div style={{ margin: "6px 0 2px 4px", padding: "10px 12px", background: "#F7F9FC", border: "1px solid #DDE5F2", borderRadius: "6px" }}>
+                          <label htmlFor="eb-detalhe" style={rotulo}>
+                            {p.id === "autor_publicado" ? "Qual(is) o(s) nome(s) do(s) seu(s) livro(s)?" : "Qual é a sua área de atuação?"}
+                          </label>
+                          <input
+                            id="eb-detalhe"
+                            type="text"
+                            required
+                            maxLength={300}
+                            autoFocus
+                            value={dados.detalhe}
+                            onChange={(ev) => { setDados({ ...dados, detalhe: ev.target.value }); setErro(""); }}
+                            placeholder={p.id === "autor_publicado" ? "Ex.: O Cortiço; Mares do Sul (separe por vírgula)" : "Ex.: tradutor, bibliotecário, professor, designer"}
+                            style={campo}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+
               <label style={{ display: "flex", gap: "8px", alignItems: "flex-start", fontSize: "12px", lineHeight: 1.45, color: "#444", cursor: "pointer" }}>
                 <input type="checkbox" checked={dados.aceite} onChange={(ev) => { setDados({ ...dados, aceite: ev.target.checked }); setErro(""); }} style={{ marginTop: "2px", flexShrink: 0 }} />
                 <span>
@@ -222,7 +391,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
                 disabled={enviando}
                 style={{ background: enviando ? "#8a98b8" : "#009B3A", color: "white", border: "none", padding: "13px 20px", borderRadius: "6px", fontSize: "15px", fontWeight: 700, cursor: enviando ? "wait" : "pointer" }}
               >
-                {enviando ? "Liberando..." : "Quero baixar o e-book"}
+                {enviando ? "Liberando..." : perfilEscolhido && !ehLeitor ? "Baixar e-book e participar do grupo dos Autores Independentes do Brasil" : "Baixar e-book"}
               </button>
               {/* No celular a coluna da capa some; o convite do Instagram aparece aqui, embaixo do botão. */}
               <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="ebook-lead-ig-celular" style={{ alignItems: "center", justifyContent: "center", gap: "8px", color: "#002776", fontSize: "13px", fontWeight: 600, textDecoration: "none" }}>
@@ -233,6 +402,39 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
           )}
         </div>
       </div>
+      {/* Segundo pop-up: convite para o grupo, por cima do primeiro, logo depois de começar o download. */}
+      {grupoAberto && resultado && (
+        <div
+          onClick={(ev) => { ev.stopPropagation(); if (ev.target === ev.currentTarget) setGrupoAberto(false); }}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,20,60,0.55)", zIndex: 1001, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", overflowY: "auto" }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="ebook-grupo-titulo" style={{ background: "white", borderRadius: "12px", width: "100%", maxWidth: "440px", padding: "28px 26px 22px", position: "relative", boxShadow: "0 20px 60px rgba(0,0,0,0.4)", margin: "auto", textAlign: "center" }}>
+            <button type="button" onClick={() => setGrupoAberto(false)} aria-label="Fechar" style={{ position: "absolute", top: "10px", right: "12px", background: "white", border: "1px solid #E0E0E0", borderRadius: "50%", width: "32px", height: "32px", fontSize: "18px", lineHeight: 1, cursor: "pointer", color: "#444" }}>
+              ×
+            </button>
+            <div style={{ fontSize: "34px", lineHeight: 1 }}>👥</div>
+            <h2 id="ebook-grupo-titulo" style={{ fontSize: "20px", fontWeight: 700, color: "#002776", margin: "10px 0 6px" }}>Seu e-book já está baixando!</h2>
+            {resultado.grupoUrl ? (
+              <>
+                <p style={{ fontSize: "14px", lineHeight: 1.55, color: "#444", margin: "0 0 14px" }}>
+                  Agora entre no grupo dos <strong>Autores Independentes do Brasil</strong> no WhatsApp: converse com autores e profissionais do livro, troque experiências e divulgue o seu trabalho.
+                </p>
+                <a href={resultado.grupoUrl} target="_blank" rel="noopener noreferrer" style={{ display: "block", background: "#25D366", color: "#073B1C", padding: "13px 20px", borderRadius: "6px", fontSize: "15px", fontWeight: 700, textDecoration: "none" }}>
+                  Entrar no grupo do WhatsApp
+                </a>
+                <p style={{ fontSize: "11px", lineHeight: 1.45, color: "#777", margin: "10px 0 0" }}>Quem está no grupo vê o número dos outros participantes.</p>
+              </>
+            ) : (
+              <p style={{ fontSize: "14px", lineHeight: 1.55, color: "#7A5A12", background: "#FEF6E7", borderRadius: "8px", padding: "12px 14px", margin: 0 }}>
+                O convite para o grupo está sendo preparado. Siga o nosso Instagram para receber o link assim que ele estiver pronto.
+              </p>
+            )}
+            <button type="button" onClick={() => setGrupoAberto(false)} style={{ marginTop: "12px", background: "none", border: "none", color: "#666", fontSize: "13px", cursor: "pointer", textDecoration: "underline" }}>
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
