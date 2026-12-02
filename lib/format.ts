@@ -23,6 +23,26 @@ export function formatEventoDia(diaInicio: number, diaFim: number | null | undef
   return diaFim && diaFim > diaInicio ? `${diaInicio}-${diaFim}` : String(diaInicio);
 }
 
+const MESES_EVENTO_NOME = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MESES_EVENTO_SIGLA = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+/** "10 a 15 de janeiro de 2027" ou, em um dia só, "10 de janeiro de 2027". `mes` é a sigla guardada (JAN...DEZ). */
+export function descreverDataEvento(diaInicio: number, diaFim: number | null | undefined, mes: string, ano: number): string {
+  const i = MESES_EVENTO_SIGLA.indexOf(mes);
+  const nomeMes = i >= 0 ? MESES_EVENTO_NOME[i] : mes.toLowerCase();
+  const dias = diaFim && diaFim > diaInicio ? `${diaInicio} a ${diaFim}` : String(diaInicio);
+  return `${dias} de ${nomeMes} de ${ano}`;
+}
+
+/** true se o último dia do evento já passou (fim do dia no horário de Brasília). */
+export function eventoJaAconteceu(diaInicio: number, diaFim: number | null | undefined, mes: string, ano: number, agora: Date = new Date()): boolean {
+  const i = MESES_EVENTO_SIGLA.indexOf(mes);
+  if (i < 0) return false;
+  const ultimoDia = diaFim && diaFim > diaInicio ? diaFim : diaInicio;
+  // Fim do dia em Brasília (UTC-3) = 03:00 UTC do dia seguinte.
+  return agora.getTime() >= Date.UTC(ano, i, ultimoDia + 1, 3, 0, 0);
+}
+
 // Proporção real da capa de um livro (largura/altura), pra exibi-lo no formato como ele é
 // de verdade — retrato, quadrado ou paisagem — em vez de forçar sempre 3:4. Cai no 3:4
 // padrão quando a dimensão não foi salva (capas enviadas antes dessa funcionalidade

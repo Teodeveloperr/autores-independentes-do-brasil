@@ -397,7 +397,7 @@ function eventDataFromForm(formData: FormData): { error: string } | { data: Even
   };
 }
 
-export async function addEvent(formData: FormData): Promise<{ error?: string }> {
+export async function addEvent(formData: FormData): Promise<{ error?: string; id?: string }> {
   const author = await requireAuthor();
   if (!podeUsarRecursosExtras(author.plano)) {
     return { error: "A agenda de eventos não está disponível no seu plano. Faça upgrade para usar esse recurso." };
@@ -406,7 +406,7 @@ export async function addEvent(formData: FormData): Promise<{ error?: string }> 
   const parsed = eventDataFromForm(formData);
   if ("error" in parsed) return parsed;
 
-  await prisma.authorEvent.create({
+  const criado = await prisma.authorEvent.create({
     data: {
       authorId: author.id,
       ...parsed.data,
@@ -414,7 +414,8 @@ export async function addEvent(formData: FormData): Promise<{ error?: string }> 
   });
 
   revalidatePath("/painel");
-  return {};
+  // O id vai para a tela abrir o link de compartilhamento do evento recém-criado.
+  return { id: criado.id };
 }
 
 export async function updateEvent(id: string, formData: FormData): Promise<{ error?: string }> {

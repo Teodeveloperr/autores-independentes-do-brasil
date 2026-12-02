@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addEvent, updateEvent, removeEvent } from "@/app/painel/actions";
-import { formatEventoDia } from "@/lib/format";
+import { descreverDataEvento, formatEventoDia } from "@/lib/format";
+import CompartilharEvento from "@/components/CompartilharEvento";
 import { podeUsarRecursosExtras } from "@/lib/plans";
 import { MESES_EVENTO as MESES, STATUS_EVENTO } from "@/lib/painelOptions";
 import type { AuthorWithRelations } from "./types";
@@ -23,6 +24,8 @@ export default function EventosView({ author }: { author: AuthorWithRelations })
   const [pending, startTransition] = useTransition();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [erro, setErro] = useState("");
+  // Evento cujo link de compartilhamento está aberto (e se acabou de ser criado, para mostrar a mensagem de "adicionado").
+  const [compartilhando, setCompartilhando] = useState<{ id: string; novo: boolean } | null>(null);
   const router = useRouter();
 
   const editing = author.eventos.find((ev) => ev.id === editingId) ?? null;
@@ -32,18 +35,21 @@ export default function EventosView({ author }: { author: AuthorWithRelations })
   function onSubmit(formData: FormData) {
     setErro("");
     startTransition(async () => {
-      const resultado = editingId ? await updateEvent(editingId, formData) : await addEvent(formData);
+      const resultado: { error?: string; id?: string } = editingId ? await updateEvent(editingId, formData) : await addEvent(formData);
       if (resultado?.error) {
         setErro(resultado.error);
         return;
       }
       if (editingId) setEditingId(null);
+      // Evento novo: já abre o link para o autor compartilhar.
+      else if (resultado.id) setCompartilhando({ id: resultado.id, novo: true });
       router.refresh();
     });
   }
 
   function onRemove(id: string) {
     if (editingId === id) setEditingId(null);
+    if (compartilhando?.id === id) setCompartilhando(null);
     startTransition(async () => {
       await removeEvent(id);
       router.refresh();
@@ -132,7 +138,8 @@ export default function EventosView({ author }: { author: AuthorWithRelations })
         </form>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {author.eventos.map((ev) => (
-            <div key={ev.id} style={{ background: "white", borderRadius: "10px", padding: "16px", display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
+            <div key={ev.id} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div style={{ background: "white", borderRadius: "10px", padding: "16px", display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ background: "#F6F6F6", border: "1px solid #E0E0E0", borderRadius: "6px", padding: "8px 14px", textAlign: "center", flexShrink: 0 }}>
                 <div style={{ fontSize: "20px", fontWeight: 700, color: "#C0392B" }}>{formatEventoDia(ev.diaInicio, ev.diaFim)}</div>
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "#666" }}>{ev.mes} {ev.ano}</div>
@@ -142,12 +149,31 @@ export default function EventosView({ author }: { author: AuthorWithRelations })
                 <div style={{ fontSize: "12px", color: "#666" }}>📍 {ev.local}</div>
               </div>
               <span style={chipStyle(ev.status)}>{ev.status}</span>
+              <button
+                onClick={() => setCompartilhando((atual) => (atual?.id === ev.id ? null : { id: ev.id, novo: false }))}
+                title="Gerar link para compartilhar este evento"
+                aria-expanded={compartilhando?.id === ev.id}
+                style={{ background: compartilhando?.id === ev.id ? "#E3F4E9" : "white", border: "1px solid #009B3A", borderRadius: "6px", padding: "0 12px", height: "32px", fontSize: "12px", fontWeight: 700, color: "#007A2E", flexShrink: 0, cursor: "pointer", whiteSpace: "nowrap" }}
+              >
+                🔗 Compartilhar
+              </button>
               <button onClick={() => setEditingId(ev.id)} title="Editar evento" style={{ background: "white", border: "1px solid #DDD", borderRadius: "6px", width: "32px", height: "32px", fontSize: "13px", color: "#002776", flexShrink: 0 }}>
                 ✏️
               </button>
               <button onClick={() => onRemove(ev.id)} title="Remover evento" style={{ background: "white", border: "1px solid #DDD", borderRadius: "6px", width: "32px", height: "32px", fontSize: "13px", color: "#C0392B", flexShrink: 0 }}>
                 ✕
               </button>
+            </div>
+            {compartilhando?.id === ev.id && (
+              <CompartilharEvento
+                id={ev.id}
+                nome={ev.nome}
+                quando={descreverDataEvento(ev.diaInicio, ev.diaFim, ev.mes, ev.ano)}
+                local={ev.local}
+                titulo={compartilhando.novo ? "Evento adicionado! Compartilhe este link" : "Link para compartilhar este evento"}
+                onFechar={() => setCompartilhando(null)}
+              />
+            )}
             </div>
           ))}
           {author.eventos.length === 0 && (
