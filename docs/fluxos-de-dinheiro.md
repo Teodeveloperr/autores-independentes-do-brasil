@@ -25,8 +25,8 @@ na página da fatura) ─► pedido "Aguardando pagamento"
         ▼ webhook PAYMENT_CONFIRMED/RECEIVED
    pedido "Pago" · e-mail ao comprador e ao autor (com endereço) · dinheiro fica na conta da Asaas
         │
-        ▼ autor marca "Enviado" (painel)
-   e-mail ao comprador com link "recebi meu livro"
+        ▼ autor marca "Enviado" (painel) e INFORMA O CÓDIGO DE RASTREIO (obrigatório)
+   e-mail ao comprador com o código de rastreio e o link "recebi meu livro"
         │
         ├─ comprador confirma ──► pedido "Entregue" ──► REPASSE ao autor
         └─ ninguém confirma em 7 dias ──► o cron libera o repasse sozinho ──► "Entregue"
@@ -40,7 +40,12 @@ na página da fatura) ─► pedido "Aguardando pagamento"
   A tarifa da Asaas é dividida proporcionalmente entre o livro e o frete (`valorRepasseCentavosLiquido`).
 - **Requisitos para repassar**: o autor ter **chave Pix** cadastrada e a cobrança estar `RECEIVED`. Sem chave, o pedido
   fica com `repasseStatus = erro` ("Autor sem chave Pix cadastrada") até o autor cadastrar; o cron tenta de novo.
-- **Lembrete**: se o autor não marcar "Enviado", o comprador recebe, em até 3 dias da compra, um pedido de confirmação.
+- **Lembrete**: se o autor não marcar "Enviado", o comprador recebe, em até 3 dias da compra, um pedido de confirmação (sem
+  código de rastreio, porque o autor ainda não enviou). Se o autor marcar "Enviado" **depois** desse lembrete, o link de confirmação
+  que o comprador já tem continua valendo e sai só um aviso de envio com o código de rastreio (sem gerar outro link).
+- **Código de rastreio** (`Order.codigoRastreio`, regras em `lib/rastreio.ts`): obrigatório ao marcar "Enviado" (ação
+  `marcarPedidoEnviado`, `app/painel/actions.ts`); aceita o formato dos Correios (AA123456789BR) ou outro código de 6 a 30
+  caracteres. Aparece no painel do autor e no admin. Não dá para marcar "Enviado" com pagamento ainda não confirmado.
 - **Pedido abandonado**: "Aguardando pagamento" há mais de 3 dias → o cron cancela a cobrança na Asaas e marca "Cancelado"
   (só se a Asaas confirmar que ainda não foi paga; se já foi, não mexe).
 

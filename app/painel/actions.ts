@@ -22,6 +22,7 @@ import { senhaNovaSchema, textoSchema, intSchema, primeiroErroZod } from "@/lib/
 import { validarImagemEnviada, validarImagensEnviadas } from "@/lib/uploadValidation";
 import { TIPOS_CHAVE_PIX, chavePixValida } from "@/lib/pixKey";
 import { enviarConfirmacaoRecebimento } from "@/lib/repasse";
+import { normalizarCodigoRastreio, validarCodigoRastreio } from "@/lib/rastreio";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { CHAT_NOME_ADMIN } from "@/lib/chat";
 import { desconectarMercadoPago as desconectarMercadoPagoLib } from "@/lib/mercadoPagoMarketplace";
@@ -557,14 +558,41 @@ export async function setOrderStatus(id: string, status: string): Promise<{ erro
     return { error: "Esse status é definido automaticamente quando o comprador confirma o recebimento." };
   }
 
+  // Marcar como "Enviado" exige o código de rastreio e tem a sua própria ação (marcarPedidoEnviado).
   if (novoStatus === "Enviado" && order.status !== "Enviado") {
-    await prisma.order.update({ where: { id }, data: { status: novoStatus } });
-    await enviarConfirmacaoRecebimento(order, author);
-    revalidatePath("/painel");
-    return {};
+    return { error: "Para marcar como enviado, informe o código de rastreio do envio." };
   }
 
   await prisma.order.updateMany({ where: { id, authorId: author.id }, data: { status: novoStatus } });
+  revalidatePath("/painel");
+  return {};
+}
+
+/**
+ * Marca o pedido de livro físico como "Enviado" com o código de rastreio. O comprador recebe um e-mail avisando do envio,
+ * com o código (e, na primeira vez, o botão para confirmar o recebimento).
+ */
+export async function marcarPedidoEnviado(id: string, codigoBruto: string): Promise<{ error?: string }> {
+  const author = await requireAuthor();
+
+  const codigo = normalizarCodigoRastreio(codigoBruto);
+  const erroCodigo = validarCodigoRastreio(codigo);
+  if (erroCodigo) return { error: erroCodigo };
+
+  const order = await prisma.order.findFirst({ where: { id, authorId: author.id } });
+  if (!order) return { error: "Pedido não encontrado." };
+  if (order.formato === "ebook") {
+    return { error: "Pedidos de e-book são automáticos: o acesso é liberado ao pagar e não há envio." };
+  }
+  if (order.status === "Enviado") return { error: "Este pedido já está marcado como enviado." };
+  if (order.status === "Entregue") return { error: "Este pedido já foi entregue." };
+  if (order.status === "Cancelado") return { error: "Este pedido foi cancelado." };
+  if (order.status === "Aguardando pagamento") {
+    return { error: "O pagamento deste pedido ainda não foi confirmado. Aguarde antes de enviar o livro." };
+  }
+
+  await prisma.order.updateMany({ where: { id, authorId: author.id }, data: { status: "Enviado", codigoRastreio: codigo } });
+  await enviarConfirmacaoRecebimento({ ...order, status: "Enviado", codigoRastreio: codigo }, author, codigo);
   revalidatePath("/painel");
   return {};
 }

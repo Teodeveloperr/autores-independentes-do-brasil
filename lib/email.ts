@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { brl } from "@/lib/format";
 import { formatarReais, type ResultadoPreco } from "@/lib/precoImpressao";
 import { PREMIO_WHATSAPP_ESTORNO } from "@/lib/premio";
+import { URL_RASTREIO_CORREIOS, ehCodigoCorreios } from "@/lib/rastreio";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const EMAIL_FROM = process.env.EMAIL_FROM || "Autores Independentes do Brasil <contato@autoresdobrasil.com.br>";
@@ -211,19 +212,29 @@ export async function sendNewSaleEmail(
   });
 }
 
+/**
+ * Aviso de envio ao comprador. `codigoRastreio` (já normalizado, só letras, números e hífen) aparece em destaque, com
+ * link para o rastreamento dos Correios quando o código tem o formato deles. Sem `confirmarUrl`, o e-mail só avisa do envio
+ * e lembra do botão "Recebi meu pedido" do e-mail anterior (o comprador já tinha recebido o pedido de confirmação).
+ */
 export async function sendConfirmacaoRecebimentoEmail(
   to: string,
-  data: { livro: string; autorNome: string; confirmarUrl: string }
+  data: { livro: string; autorNome: string; confirmarUrl?: string; codigoRastreio?: string }
 ) {
-  await resend.emails.send({
-    from: EMAIL_FROM,
-    to,
-    subject: "Seu pedido foi enviado! Confirme o recebimento",
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
-        <h1 style="color: #002776; font-size: 22px;">Seu pedido foi enviado! 📦</h1>
-        <p style="font-size: 15px; line-height: 1.6;">
-          <b>${data.autorNome}</b> marcou seu pedido de <b>${data.livro}</b> como enviado.
+  const codigo = data.codigoRastreio;
+  const caixaRastreio = codigo
+    ? `<div style="background: #F2F4F8; border-left: 4px solid #009B3A; border-radius: 4px; padding: 14px 16px; margin: 20px 0;">
+          <div style="font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: 1px;">Código de rastreio</div>
+          <div style="font-size: 22px; font-weight: bold; letter-spacing: 1.5px; color: #002776; margin: 4px 0 8px;">${codigo}</div>
+          ${
+            ehCodigoCorreios(codigo)
+              ? `<a href="${URL_RASTREIO_CORREIOS}" style="font-size: 13px; color: #002776;">Acompanhar nos Correios (cole o código na página)</a>`
+              : `<span style="font-size: 13px; color: #666;">Use este código no site da transportadora para acompanhar a entrega.</span>`
+          }
+        </div>`
+    : "";
+  const confirmacao = data.confirmarUrl
+    ? `<p style="font-size: 15px; line-height: 1.6;">
           Quando o livro chegar, clique no botão abaixo pra confirmar o recebimento —
           isso libera o repasse do valor para o autor.
         </p>
@@ -235,7 +246,22 @@ export async function sendConfirmacaoRecebimentoEmail(
         </p>
         <p style="font-size: 13px; color: #666; margin-top: 32px;">
           Se você não confirmar, liberamos automaticamente em até 7 dias.
+        </p>`
+    : `<p style="font-size: 15px; line-height: 1.6;">
+          Quando o livro chegar, use o botão <b>"Recebi meu pedido"</b> do e-mail que enviamos antes para confirmar o recebimento.
+        </p>`;
+  await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: codigo ? `Seu pedido foi enviado! Código de rastreio: ${codigo}` : "Seu pedido foi enviado! Confirme o recebimento",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
+        <h1 style="color: #002776; font-size: 22px;">Seu pedido foi enviado! 📦</h1>
+        <p style="font-size: 15px; line-height: 1.6;">
+          <b>${data.autorNome}</b> marcou seu pedido de <b>${data.livro}</b> como enviado.
         </p>
+        ${caixaRastreio}
+        ${confirmacao}
         <p style="font-size: 13px; color: #666; margin-top: 16px;">
           Coletivo de escritores valorizando histórias, conectando pessoas.
         </p>

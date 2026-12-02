@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { setOrderStatus } from "@/app/painel/actions";
+import { marcarPedidoEnviado, setOrderStatus } from "@/app/painel/actions";
+import { ehCodigoCorreios, normalizarCodigoRastreio, validarCodigoRastreio } from "@/lib/rastreio";
 import { brl } from "@/lib/format";
 import type { AuthorWithRelations } from "./types";
 
@@ -20,12 +21,47 @@ export default function PedidosView({ author }: { author: AuthorWithRelations })
   const [filter, setFilter] = useState("Todos");
   const [, startTransition] = useTransition();
   const [erro, setErro] = useState<{ id: string; mensagem: string } | null>(null);
+  // Janela que pede o código de rastreio ao marcar um pedido como "Enviado".
+  const [envio, setEnvio] = useState<{ id: string; livro: string; comprador: string; email: string | null } | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const [erroEnvio, setErroEnvio] = useState("");
+  const [enviandoCodigo, setEnviandoCodigo] = useState(false);
   const router = useRouter();
 
   const pedidos = author.orders.filter((p) => filter === "Todos" || p.status === filter);
 
+  function abrirEnvio(p: { id: string; livro: string; comprador: string; compradorEmail: string | null }) {
+    setCodigo("");
+    setErroEnvio("");
+    setEnvio({ id: p.id, livro: p.livro, comprador: p.comprador, email: p.compradorEmail });
+  }
+
+  async function confirmarEnvio() {
+    if (!envio || enviandoCodigo) return;
+    const normalizado = normalizarCodigoRastreio(codigo);
+    const problema = validarCodigoRastreio(normalizado);
+    if (problema) return setErroEnvio(problema);
+    setErroEnvio("");
+    setEnviandoCodigo(true);
+    try {
+      const resultado = await marcarPedidoEnviado(envio.id, normalizado);
+      if (resultado?.error) return setErroEnvio(resultado.error);
+      setEnvio(null);
+      router.refresh();
+    } catch {
+      setErroEnvio("Não foi possível marcar como enviado agora. Tente de novo.");
+    } finally {
+      setEnviandoCodigo(false);
+    }
+  }
+
   function onStatusChange(id: string, status: string) {
     setErro(null);
+    // "Enviado" pede o código de rastreio antes de mudar (a lista só muda depois da confirmação).
+    if (status === "Enviado") {
+      const pedido = author.orders.find((o) => o.id === id);
+      if (pedido && pedido.status !== "Enviado") return abrirEnvio(pedido);
+    }
     startTransition(async () => {
       const resultado = await setOrderStatus(id, status);
       if (resultado?.error) {
@@ -93,6 +129,12 @@ export default function PedidosView({ author }: { author: AuthorWithRelations })
                   🚚 Frete: {brl(p.freteCentavos)}{p.freteServico ? ` (${p.freteServico})` : ""}
                 </div>
               )}
+              {p.codigoRastreio && (
+                <div style={{ fontSize: "12px", color: "#262626" }}>
+                  🔎 Rastreio: <b style={{ letterSpacing: "0.5px" }}>{p.codigoRastreio}</b>
+                  {ehCodigoCorreios(p.codigoRastreio) ? " (Correios)" : ""}
+                </div>
+              )}
               {erro?.id === p.id && (
                 <div style={{ fontSize: "12px", color: "#C0392B", marginTop: "4px" }}>⚠️ {erro.mensagem}</div>
               )}
@@ -152,6 +194,53 @@ export default function PedidosView({ author }: { author: AuthorWithRelations })
           <div style={{ padding: "32px", textAlign: "center", color: "#666", fontSize: "14px" }}>Nenhum pedido nesta categoria.</div>
         )}
       </div>
+
+      {envio && (
+        <div
+          onClick={(ev) => ev.target === ev.currentTarget && !enviandoCodigo && setEnvio(null)}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,20,60,0.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px", overflowY: "auto" }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="envio-titulo"
+            onSubmit={(ev) => { ev.preventDefault(); confirmarEnvio(); }}
+            style={{ background: "white", borderRadius: "10px", width: "100%", maxWidth: "460px", padding: "26px", boxShadow: "0 20px 60px rgba(0,0,0,0.35)", margin: "auto" }}
+          >
+            <h3 id="envio-titulo" style={{ fontSize: "20px", fontWeight: 700, color: "#002776", margin: "0 0 6px" }}>Marcar como enviado</h3>
+            <p style={{ fontSize: "13px", color: "#555", lineHeight: 1.55, margin: "0 0 16px" }}>
+              <b>{envio.livro}</b>, para {envio.comprador}. Informe o código de rastreio do envio: o comprador receberá por e-mail o aviso de que o pedido foi enviado, com este código.
+            </p>
+            <label htmlFor="envio-codigo" style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>Código de rastreio *</label>
+            <input
+              id="envio-codigo"
+              type="text"
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={40}
+              value={codigo}
+              onChange={(ev) => { setCodigo(ev.target.value); setErroEnvio(""); }}
+              placeholder="AA123456789BR"
+              style={{ width: "100%", boxSizing: "border-box", padding: "12px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "16px", letterSpacing: "1px", textTransform: "uppercase" }}
+            />
+            <p style={{ fontSize: "12px", color: "#777", margin: "6px 0 0" }}>Nos Correios o código tem 13 caracteres (2 letras, 9 números e 2 letras).</p>
+            {!envio.email && (
+              <p style={{ fontSize: "12px", color: "#A87900", margin: "10px 0 0" }}>⚠️ Este pedido não tem e-mail do comprador, então o aviso não será enviado. Passe o código a ele por outro canal.</p>
+            )}
+            {erroEnvio && <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "10px 12px", borderRadius: "6px", fontSize: "13px", marginTop: "12px" }}>{erroEnvio}</div>}
+            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "20px" }}>
+              <button type="button" onClick={() => setEnvio(null)} disabled={enviandoCodigo} style={{ background: "white", border: "1px solid #CFCFCF", borderRadius: "6px", padding: "10px 18px", fontSize: "14px", fontWeight: 600, cursor: "pointer" }}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={enviandoCodigo} style={{ background: enviandoCodigo ? "#8a98b8" : "#009B3A", color: "white", border: "none", borderRadius: "6px", padding: "10px 18px", fontSize: "14px", fontWeight: 700, cursor: enviandoCodigo ? "wait" : "pointer" }}>
+                {enviandoCodigo ? "Enviando..." : "Confirmar envio"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

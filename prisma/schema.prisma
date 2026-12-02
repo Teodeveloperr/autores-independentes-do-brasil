@@ -293,6 +293,9 @@ model Order {
   confirmacaoTokenHash String?   @unique
   confirmadoEm         DateTime?
 
+  // Código de rastreio informado pelo autor ao marcar o pedido como "Enviado" (vai por e-mail ao comprador).
+  codigoRastreio       String?
+
   acessosEbook AcessoEbook[]
 
   createdAt DateTime @default(now())

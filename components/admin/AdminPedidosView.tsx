@@ -61,6 +61,11 @@ export default function AdminPedidosView({ pedidos }: { pedidos: OrderWithAuthor
               <div style={{ fontSize: "12px", color: "#666" }}>
                 Pedido #{p.id.slice(-6)} • {p.createdAt.toLocaleDateString("pt-BR")} • Autor: {p.author.nome} • Comprador: {p.comprador}
               </div>
+              {p.codigoRastreio && (
+                <div style={{ fontSize: "12px", color: "#262626", marginTop: "2px" }}>
+                  🔎 Rastreio: <b style={{ letterSpacing: "0.5px" }}>{p.codigoRastreio}</b>
+                </div>
+              )}
               {AGUARDANDO_ENVIO.has(p.status) && !ehEbook(p.formato) && (
                 <div style={{ fontSize: "12px", color: "#A87900", marginTop: "2px" }}>
                   ⏳ há {diasDesde(p.createdAt)} dia{diasDesde(p.createdAt) === 1 ? "" : "s"} aguardando envio

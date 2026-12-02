@@ -52,8 +52,20 @@ export async function processarRepasse(order: Order, author: Author): Promise<{ 
   return { ok: true };
 }
 
-export async function enviarConfirmacaoRecebimento(order: Order, author: Author): Promise<void> {
-  if (order.confirmacaoTokenHash) return;
+/**
+ * Avisa o comprador de que o pedido foi enviado. Com `codigoRastreio` (o autor o informa ao marcar "Enviado"), o e-mail
+ * traz o código. Se o comprador JÁ recebeu o pedido de confirmação (lembrete automático de 3 dias), o link dele continua
+ * valendo e não se gera outro: nesse caso, havendo código, sai só o aviso de envio com o código.
+ */
+export async function enviarConfirmacaoRecebimento(order: Order, author: Author, codigoRastreio?: string): Promise<void> {
+  if (order.confirmacaoTokenHash) {
+    if (codigoRastreio && order.compradorEmail) {
+      await sendConfirmacaoRecebimentoEmail(order.compradorEmail, { livro: order.livro, autorNome: author.nome, codigoRastreio }).catch((err) =>
+        console.error("[repasse] Falha ao enviar o código de rastreio ao comprador:", err)
+      );
+    }
+    return;
+  }
 
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
@@ -70,5 +82,6 @@ export async function enviarConfirmacaoRecebimento(order: Order, author: Author)
     livro: order.livro,
     autorNome: author.nome,
     confirmarUrl: `${siteUrl}/pedido/confirmar?token=${rawToken}`,
+    codigoRastreio,
   }).catch((err) => console.error("[repasse] Falha ao enviar e-mail de confirmação ao comprador:", err));
 }
