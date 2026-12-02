@@ -325,7 +325,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
                 Participe do Coletivo que valoriza o autor independente
               </h2>
               <p style={{ fontSize: "13px", lineHeight: 1.5, color: "#262626", margin: "0 0 2px" }}>
-                Do texto ao livro pronto, da impressão à divulgação, e como o Coletivo Autores do Brasil pode ajudar na sua jornada. Preencha e baixe agora.
+                Do texto ao livro pronto, da impressão à divulgação, e como o Coletivo Autores do Brasil pode ajudar na sua jornada. Preencha, baixe agora e participe do grupo que te valoriza.
               </p>
               <div>
                 <label htmlFor="eb-nome" style={rotulo}>Nome</label>
