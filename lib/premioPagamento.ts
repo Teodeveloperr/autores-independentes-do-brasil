@@ -57,7 +57,7 @@ function lerNomes(inscricao: Pick<InscricaoPremio, "nomesArquivos">): Partial<Re
  * Chamado a cada PAYMENT_CONFIRMED / PAYMENT_RECEIVED da cobrança de uma inscrição. O primeiro marca a
  * inscrição como paga e avisa a organização e a pessoa; o PAYMENT_RECEIVED (saldo disponível na Asaas: no Pix
  * na hora, no cartão semanas depois) só preenche disponivelEm, que libera o repasse. O valor do repasse é fixo:
- * 90% do valor pago, não depende da tarifa da Asaas.
+ * 90% do valor pago, não depende da tarifa da Asaas. No Pix o repasse sai logo em seguida; no cartão, pelo cron diário.
  */
 export async function registrarPagamentoPremio(
   inscricaoId: string,
@@ -87,6 +87,17 @@ export async function registrarPagamentoPremio(
   }
 
   await garantirEmailsPremioPago(inscricaoId);
+
+  // Pix: o saldo cai na hora, então o repasse ao Instituto sai agora, sem esperar o cron diário. Se falhar (Asaas fora do ar,
+  // saldo...), a inscrição fica "erro"/"pendente" e o cron das 04:00 UTC tenta de novo; o webhook nunca falha por causa disso.
+  if (evento === "PAYMENT_RECEIVED") {
+    try {
+      const insc = await prisma.inscricaoPremio.findUnique({ where: { id: inscricaoId } });
+      if (insc?.formaPagamento === "pix") await processarRepasseInstituto(insc);
+    } catch (err) {
+      console.error(`[premio] Falha ao repassar na hora o Pix da inscrição ${inscricaoId} (o cron tenta de novo):`, err);
+    }
+  }
 }
 
 /**

@@ -855,7 +855,7 @@ export async function sendInscricaoPremioParticipanteEmail(
         </p>
         ${
           info.pagamentoConfirmado
-            ? `<p style="font-size: 15px; line-height: 1.6;">O <b>pagamento da taxa de inscrição foi confirmado</b> pela plataforma, então você não precisa enviar comprovante.</p>
+            ? `<p style="font-size: 15px; line-height: 1.6;">O <b>pagamento da taxa de inscrição foi confirmado</b> pela plataforma.</p>
         <p style="font-size: 15px; line-height: 1.6;">Conforme o regulamento, a inscrição é efetivada depois da conferência dos arquivos. A organização entrará em contato se precisar de algum documento complementar.</p>
         <p style="font-size: 13px; line-height: 1.6; color: #666;">Precisa pedir estorno? Fale com a organização pelo WhatsApp ${PREMIO_WHATSAPP_ESTORNO}, para analisarmos e providenciarmos.</p>`
             : `<p style="font-size: 15px; line-height: 1.6;">

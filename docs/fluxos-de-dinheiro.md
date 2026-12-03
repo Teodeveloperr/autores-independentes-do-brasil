@@ -148,7 +148,8 @@ Ficha + arquivos + CPF ─► inscrição "aguardando" + cobrança PIX ou CREDIT
         ▼ webhook PAYMENT_CONFIRMED/RECEIVED (identificado por asaasPaymentId)
    inscrição "pago" · e-mail à organização ("PAGA", sem comprovante a conferir) e à pessoa
         │
-        ▼ cron diário, quando a Asaas libera o saldo (Pix: na hora; cartão: cerca de 32 dias, evento RECEIVED = disponivelEm)
+        ▼ Pix: na hora, no próprio webhook PAYMENT_RECEIVED (se falhar, o cron diário tenta de novo)
+        ▼ cartão: cron diário, quando a Asaas libera o saldo (cerca de 32 dias, evento RECEIVED = disponivelEm)
    REPASSE por Pix ao Instituto de 90% do valor PAGO (R$ 168,30 de R$ 187,00) · 10% (R$ 18,70) ficam com a plataforma
 ```
 

@@ -54,7 +54,7 @@ export default function Regulamento() {
       <p style={{ margin: "0 0 12px 20px" }}>
         Favorecido da taxa: Instituto Palavra que Liberta (chave PIX <a href="mailto:institutopalavraqueliberta@gmail.com" style={{ color: "#002776", fontWeight: 600 }}>institutopalavraqueliberta@gmail.com</a>).
       </p>
-      <p>4.4.1. O pagamento feito pela plataforma, por PIX ou por cartão, é confirmado automaticamente e dispensa o envio do comprovante. Do valor pago, 90% (noventa por cento) é repassado ao favorecido indicado nesta cláusula, por PIX, e 10% (dez por cento) permanece com a plataforma Autores Independentes do Brasil, como remuneração pela operação do pagamento e da inscrição, já incluídas as tarifas da operadora de pagamento.</p>
+      <p>4.4.1. O pagamento feito pela plataforma, por PIX ou por cartão, é confirmado automaticamente. Do valor pago, 90% (noventa por cento) é repassado ao favorecido indicado nesta cláusula, por PIX, e 10% (dez por cento) permanece com a plataforma Autores Independentes do Brasil, como remuneração pela operação do pagamento e da inscrição, já incluídas as tarifas da operadora de pagamento.</p>
       <p>4.4.2. O pedido de estorno de pagamento feito pela plataforma deverá ser solicitado pelo WhatsApp (79) 99182-1546, para que a organização analise o caso e providencie o estorno, quando cabível.</p>
       <p>4.5. É de inteira responsabilidade do participante realizar o envio correto e completo dos seguintes arquivos e documentos:</p>
       {itens([
