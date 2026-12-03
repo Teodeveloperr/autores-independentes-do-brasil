@@ -97,7 +97,8 @@ Formas de pagar (`lib/assinatura.ts`, `app/assinatura/actions.ts`, `app/cadastro
 
 ### Oferta Black Friday (Premium+)
 
-`PREMIUM_PLUS_DESCONTO_PERCENTUAL` (hoje **10**) dá desconto no Premium+ pago por **Pix** ou **cartão à vista**:
+**Oferta ENCERRADA em 03/12/2026** (`PREMIUM_PLUS_DESCONTO_PERCENTUAL = 0`; o Premium+ voltou a R$ 900,00). Enquanto esteve ativa,
+`PREMIUM_PLUS_DESCONTO_PERCENTUAL` (10) dava desconto no Premium+ pago por **Pix** ou **cartão à vista**:
 **R$ 810,00** em vez de R$ 900,00. O **parcelado não tem desconto**. O desconto vale enquanto a assinatura recorrente
 estiver ativa (a renovação continua em R$ 810,00 para quem contratou com a oferta).
 

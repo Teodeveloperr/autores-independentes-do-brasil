@@ -82,7 +82,7 @@ Cadastre **um** webhook em Asaas → Integrações → Webhooks:
 
 ## Ofertas e temas sazonais
 
-**Encerrar a oferta do Premium+ (Black Friday)**: em `lib/plans.ts`, `PREMIUM_PLUS_DESCONTO_PERCENTUAL = 0` e deploy.
+**Oferta do Premium+ (Black Friday)**: encerrada em 03/12/2026 (`PREMIUM_PLUS_DESCONTO_PERCENTUAL = 0` em `lib/plans.ts`). Para ligar de novo, use o percentual desejado e faça o deploy.
 Selos, preço riscado e banner somem juntos; quem já assinou com desconto não muda.
 **Nova oferta**: troque o percentual e o nome (`PREMIUM_PLUS_OFERTA_NOME`).
 

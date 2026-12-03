@@ -117,7 +117,8 @@ export type CicloAssinatura = "mensal" | "semestral" | "anual";
 // sozinhas). O parcelado no cartão fica sem desconto. O valor com desconto vale para a assinatura
 // enquanto ela estiver ativa. PARA ENCERRAR A OFERTA: troque o número abaixo por 0 e faça o deploy; quem
 // já assinou com desconto continua pagando o valor que contratou.
-export const PREMIUM_PLUS_DESCONTO_PERCENTUAL = 10;
+// ENCERRADA em 03/12/2026 (valor normal: R$ 900,00). Para uma nova oferta, volte o percentual (ex.: 10) e ajuste o nome abaixo.
+export const PREMIUM_PLUS_DESCONTO_PERCENTUAL = 0;
 // Nome da oferta mostrado nas telas junto do desconto (só aparece enquanto o percentual for maior que 0).
 export const PREMIUM_PLUS_OFERTA_NOME = "Black Friday";
 
