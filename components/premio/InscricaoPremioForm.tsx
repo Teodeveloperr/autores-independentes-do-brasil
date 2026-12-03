@@ -9,7 +9,6 @@ import { MENSAGEM_VERIFICACAO_INDISPONIVEL, erroDoTurnstile, reiniciarTurnstile,
 import {
   PREMIO_ARQUIVOS,
   PREMIO_CATEGORIAS,
-  PREMIO_PIX_INSTITUTO,
   PREMIO_WHATSAPP_ESTORNO,
   PREMIO_WHATSAPP_ESTORNO_LINK,
   PREMIO_VALOR_CENTAVOS,
@@ -33,7 +32,7 @@ const TEM_ANTI_ROBO = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 export default function InscricaoPremioForm() {
   const [dados, setDados] = useState({ nome: "", nomeArtistico: "", telefone: "", email: "", titulo: "", categoria: "" });
   const [arquivos, setArquivos] = useState<Partial<Record<ArquivoPremio, File>>>({});
-  const [forma, setForma] = useState<FormaPagamentoPremio>("cartao");
+  const [forma, setForma] = useState<FormaPagamentoPremio>("pix");
   const [cpf, setCpf] = useState("");
   const [erro, setErro] = useState("");
   // Trocar esta chave remonta o widget do anti-robô (sem mexer nos campos nem nos arquivos já escolhidos).
@@ -44,7 +43,7 @@ export default function InscricaoPremioForm() {
   function problema(): string | null {
     const d = validarDadosPremio(dados);
     if (d) return d;
-    if (forma === "cartao" && !validarCpf(cpf)) return "Informe um CPF válido para o pagamento no cartão.";
+    if (!validarCpf(cpf)) return "Informe um CPF válido para o pagamento.";
     for (const tipo of arquivosDaForma(forma)) {
       const f = arquivos[tipo];
       if (!f) return `Anexe o arquivo: ${PREMIO_ARQUIVOS[tipo].rotulo}.`;
@@ -93,14 +92,14 @@ export default function InscricaoPremioForm() {
         });
       }
 
-      setEnviando(forma === "cartao" ? "Abrindo o pagamento..." : "Enviando a inscrição...");
+      setEnviando("Abrindo o pagamento...");
       const r = await enviarInscricaoPremio(dados, sessao, nomes, { forma, cpf });
       if (r.error || !r.ok) {
         setErro(r.error ?? "Não foi possível enviar a inscrição.");
         return;
       }
       if (r.pagamentoUrl) {
-        // Cartão: a Asaas recebe o pagamento e devolve a pessoa para /premio/obrigado.
+        // Pix ou cartão: a Asaas recebe o pagamento e devolve a pessoa para /premio/obrigado.
         window.location.href = r.pagamentoUrl;
         return;
       }
@@ -176,6 +175,14 @@ export default function InscricaoPremioForm() {
         <legend style={{ ...rotulo, padding: "0 8px", marginBottom: 0 }}>Pagamento da taxa de inscrição ({VALOR_TEXTO}) *</legend>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "14px", cursor: "pointer" }}>
+            <input type="radio" name="forma-pagamento" checked={forma === "pix"} onChange={() => { setForma("pix"); setErro(""); }} style={{ marginTop: "3px" }} />
+            <span>
+              <b>Pix, pela plataforma</b>
+              <br />
+              <span style={{ color: "#555" }}>Você recebe o QR Code e o Pix copia e cola em uma página segura e a inscrição é confirmada na hora, <b>sem enviar comprovante</b>.</span>
+            </span>
+          </label>
+          <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "14px", cursor: "pointer" }}>
             <input type="radio" name="forma-pagamento" checked={forma === "cartao"} onChange={() => { setForma("cartao"); setErro(""); }} style={{ marginTop: "3px" }} />
             <span>
               <b>Cartão de crédito à vista, pela plataforma</b>
@@ -183,31 +190,15 @@ export default function InscricaoPremioForm() {
               <span style={{ color: "#555" }}>Você paga em uma página segura e a inscrição é confirmada na hora, <b>sem enviar comprovante</b>.</span>
             </span>
           </label>
-          <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "14px", cursor: "pointer" }}>
-            <input type="radio" name="forma-pagamento" checked={forma === "comprovante"} onChange={() => { setForma("comprovante"); setErro(""); }} style={{ marginTop: "3px" }} />
-            <span>
-              <b>Pix para o Instituto Palavra que Liberta</b>
-              <br />
-              <span style={{ color: "#555" }}>Pague por Pix na chave abaixo e anexe o comprovante.</span>
-            </span>
-          </label>
         </div>
 
-        {forma === "cartao" ? (
-          <div style={{ marginTop: "16px" }}>
-            <label htmlFor="pr-cpf" style={rotulo}>CPF de quem vai pagar * <span style={{ fontWeight: 400, color: "#666" }}>(exigido pela operadora de pagamento)</span></label>
-            <input id="pr-cpf" type="text" inputMode="numeric" autoComplete="off" maxLength={14} value={cpf} onChange={(ev) => { setCpf(ev.target.value); setErro(""); }} placeholder="000.000.000-00" style={campo} />
-            <p style={{ fontSize: "12px", color: "#666", margin: "8px 0 0", lineHeight: 1.5 }}>
-              Ao enviar, você será levado à página de pagamento. Se precisar pedir estorno depois, fale com a organização pelo WhatsApp (79) 99182-1546.
-            </p>
-          </div>
-        ) : (
-          <p style={{ fontSize: "13px", color: "#444", margin: "16px 0 0", lineHeight: 1.6, background: "#F6F6F6", padding: "10px 12px", borderRadius: "6px" }}>
-            Chave Pix: <b>{PREMIO_PIX_INSTITUTO.chave}</b>
-            <br />
-            Favorecido: {PREMIO_PIX_INSTITUTO.favorecido}
+        <div style={{ marginTop: "16px" }}>
+          <label htmlFor="pr-cpf" style={rotulo}>CPF de quem vai pagar * <span style={{ fontWeight: 400, color: "#666" }}>(exigido pela operadora de pagamento)</span></label>
+          <input id="pr-cpf" type="text" inputMode="numeric" autoComplete="off" maxLength={14} value={cpf} onChange={(ev) => { setCpf(ev.target.value); setErro(""); }} placeholder="000.000.000-00" style={campo} />
+          <p style={{ fontSize: "12px", color: "#666", margin: "8px 0 0", lineHeight: 1.5 }}>
+            Ao enviar, você será levado à página de pagamento. Se precisar pedir estorno depois, fale com a organização pelo WhatsApp (79) 99182-1546.
           </p>
-        )}
+        </div>
       </fieldset>
 
       {arquivosDaForma(forma).map((tipo) => (
@@ -258,7 +249,7 @@ export default function InscricaoPremioForm() {
         disabled={!!enviando}
         style={{ background: enviando ? "#8a98b8" : "#002776", color: "white", border: "none", padding: "14px 24px", borderRadius: "6px", fontSize: "15px", fontWeight: 700, cursor: enviando ? "wait" : "pointer" }}
       >
-        {enviando || (forma === "cartao" ? `Enviar e pagar ${VALOR_TEXTO}` : "Enviar inscrição")}
+        {enviando || `Enviar e pagar ${VALOR_TEXTO} no ${forma === "pix" ? "Pix" : "cartão"}`}
       </button>
       <p style={{ fontSize: "12px", color: "#666", margin: 0 }}>Ao enviar, você declara conhecer e aceitar o regulamento acima.</p>
     </form>

@@ -801,8 +801,8 @@ export type InscricaoPremioEmailInfo = {
   categoria: string;
   /** Links de download (sem login) dos arquivos enviados. */
   arquivos: Array<{ rotulo: string; nomeOriginal: string; tamanho: string; url: string }>;
-  /** Como a taxa foi paga. "cartao": pago e confirmado pela plataforma (Asaas), sem comprovante a conferir. */
-  pagamento?: { forma: "comprovante" } | { forma: "cartao"; valor: string; confirmadoEm: string };
+  /** Como a taxa foi paga. "pix" e "cartao": pago e confirmado pela plataforma (Asaas), sem comprovante a conferir. */
+  pagamento?: { forma: "comprovante" } | { forma: "pix" | "cartao"; valor: string; confirmadoEm: string };
 };
 
 /** Inscrição no 1º Prêmio Literário Autores do Brasil – 2027: chega à organização com os links dos arquivos. */
@@ -812,7 +812,7 @@ export async function sendInscricaoPremioEquipeEmail(info: InscricaoPremioEmailI
     // Cópia de segurança, com os mesmos dados e links.
     to: [...new Set([info.destino, info.copia].filter((e): e is string => !!e))],
     replyTo: info.email,
-    subject: `[Prêmio Autores do Brasil 2027] Inscrição${info.pagamento?.forma === "cartao" ? " PAGA" : ""}: ${info.titulo} (${info.categoria})`.slice(0, 200),
+    subject: `[Prêmio Autores do Brasil 2027] Inscrição${info.pagamento && info.pagamento.forma !== "comprovante" ? " PAGA" : ""}: ${info.titulo} (${info.categoria})`.slice(0, 200),
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; color: #262626;">
         <h2 style="color: #002776;">Nova inscrição no 1º Prêmio Autores do Brasil de Literatura 2027</h2>
@@ -825,8 +825,8 @@ export async function sendInscricaoPremioEquipeEmail(info: InscricaoPremioEmailI
           ["Categoria", info.categoria],
           [
             "Pagamento da taxa",
-            info.pagamento?.forma === "cartao"
-              ? `PAGO pela plataforma (cartão de crédito, ${info.pagamento.valor}), confirmado em ${info.pagamento.confirmadoEm}. Não há comprovante a conferir; o valor líquido é repassado ao Instituto por Pix.`
+            info.pagamento && info.pagamento.forma !== "comprovante"
+              ? `PAGO pela plataforma (${info.pagamento.forma === "pix" ? "Pix" : "cartão de crédito"}, ${info.pagamento.valor}), confirmado em ${info.pagamento.confirmadoEm}. Não há comprovante a conferir; 90% do valor pago é repassado ao Instituto por Pix.`
               : "Pix direto para o Instituto: conferir o comprovante enviado.",
           ],
         ])}

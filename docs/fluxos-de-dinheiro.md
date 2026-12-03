@@ -138,35 +138,38 @@ pagamento, `marcarContratoPago` marca o contrato como pago. É um fluxo separado
 ## 6.1. Taxa de inscrição do prêmio literário
 
 A taxa do **1º Prêmio Autores do Brasil de Literatura 2027** (R$ 187,00 por categoria, `PREMIO_VALOR_CENTAVOS` em
-`lib/premio.ts`) pode ser paga de duas formas (`/premio`, `app/premio/actions.ts`, `lib/premioPagamento.ts`):
-
-- **Pix direto** para a chave do Instituto Palavra que Liberta (`PREMIO_PIX_INSTITUTO`), anexando o comprovante: o dinheiro
-  **não passa pela Asaas**; a organização confere o comprovante (`pagamentoStatus = "comprovante"`).
-- **Cartão de crédito à vista pela plataforma** (`formaPagamento = "cartao"`), sem comprovante:
+`lib/premio.ts`) é paga **só pela plataforma**, por **Pix** ou **cartão de crédito à vista** (`/premio`, `app/premio/actions.ts`,
+`lib/premioPagamento.ts`). O antigo "Pix por fora com comprovante" foi retirado em 03/12/2026: as 17 inscrições antigas continuam
+com `formaPagamento = "comprovante"` (a organização conferiu o comprovante) e aparecem no admin como "antigo".
 
 ```
-Ficha + arquivos ─► inscrição "aguardando" + cobrança CREDIT_CARD na Asaas ─► página de pagamento da Asaas
+Ficha + arquivos + CPF ─► inscrição "aguardando" + cobrança PIX ou CREDIT_CARD na Asaas ─► página de pagamento da Asaas
         │
         ▼ webhook PAYMENT_CONFIRMED/RECEIVED (identificado por asaasPaymentId)
    inscrição "pago" · e-mail à organização ("PAGA", sem comprovante a conferir) e à pessoa
         │
-        ▼ cron diário, quando a Asaas libera o saldo (cartão: cerca de 32 dias, evento RECEIVED = disponivelEm)
-   REPASSE por Pix ao Instituto do valor LÍQUIDO (já sem a tarifa da Asaas) · nada fica com a plataforma
+        ▼ cron diário, quando a Asaas libera o saldo (Pix: na hora; cartão: cerca de 32 dias, evento RECEIVED = disponivelEm)
+   REPASSE por Pix ao Instituto de 90% do valor PAGO (R$ 168,30 de R$ 187,00) · 10% (R$ 18,70) ficam com a plataforma
 ```
 
-- **Só cartão à vista** (o regulamento diz "parcela única"); a Asaas pede o CPF de quem paga, que o site **não guarda**.
-- **Valor repassado** = líquido da cobrança (`valorLiquidoCentavos`), com teto de R$ 187,00. A chave é a do regulamento, ou a das
-  variáveis `PREMIO_PIX_CHAVE` / `PREMIO_PIX_TIPO`. **Atenção**: a Asaas pode cobrar uma tarifa pela própria transferência Pix;
-  se cobrar, ela sai do saldo da conta (confira o extrato da Asaas).
-- **Desistência**: inscrição "aguardando" há mais de 3 dias → o cron cancela a cobrança na Asaas (só se ela confirmar que não foi
-  paga) e marca "cancelado".
+- **Regra 90/10** (regulamento 4.4.1): `PREMIO_REPASSE_PERCENTUAL = 90` e `repasseInstitutoCentavos()` em `lib/premio.ts`. A base é o
+  valor **pago** (fixo, R$ 168,30), não o líquido: a tarifa da Asaas (cobrança e a transferência Pix do repasse) sai da parte da
+  plataforma. Vale para Pix e cartão. Teto de segurança: o repasse nunca passa de 90% da taxa nem do líquido já conhecido.
+- **Inscrições criadas antes de 03/12/2026** (`PREMIO_REPASSE_90_10_DESDE` em `lib/premio.ts`, decisão do usuário): seguem a regra
+  antiga, com 100% do valor líquido ao Instituto, mesmo se o repasse ainda estiver pendente. O 90/10 vale só para as novas.
+- A chave do Instituto é a do regulamento (`PREMIO_PIX_INSTITUTO`), ou a das variáveis `PREMIO_PIX_CHAVE` / `PREMIO_PIX_TIPO`.
+- A Asaas pede o CPF de quem paga (Pix e cartão); o site **não guarda** o CPF.
+- **Pix**: a cobrança vence em 24 h; o QR Code e o "copia e cola" estão na página da Asaas (`asaasInvoiceUrl`), e ao pagar a pessoa
+  volta para `/premio/obrigado`.
+- **Desistência**: inscrição "aguardando" (Pix ou cartão) há mais de 3 dias → o cron cancela a cobrança na Asaas (só se ela confirmar
+  que não foi paga) e marca "cancelado".
 - **Estorno/chargeback** (`PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`): a inscrição vira "estornado"; repasse que ainda não
   saiu é cancelado; se já saiu, fica um aviso em `repasseErro` para cobrar do Instituto. **O pedido de estorno é feito pelo
   WhatsApp (79) 99182-1546** (`PREMIO_WHATSAPP_ESTORNO`); quem opera o estorno é o admin, pelo painel da Asaas.
-- **Arquivos**: apagados do armazenamento 7 dias depois do envio (Pix) ou da **confirmação do pagamento** (cartão); aguardando
-  pagamento só perde os arquivos em 14 dias. Os dados da inscrição ficam no banco.
-- No admin (**Prêmio literário**) cada inscrição mostra o pagamento e o estado do repasse; o contador conta só as efetivas
-  (Pix com comprovante ou cartão pago).
+- **Arquivos**: apagados do armazenamento 7 dias depois da **confirmação do pagamento**; aguardando pagamento só perde os arquivos
+  em 14 dias. Os dados da inscrição ficam no banco.
+- No admin (**Prêmio literário**) cada inscrição mostra a forma, o pagamento e o estado do repasse; o contador conta só as efetivas
+  (pagas pela plataforma, mais as antigas com comprovante).
 
 ## 7. Eventos da Asaas que o sistema trata
 

@@ -4,13 +4,10 @@ import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 import { criarCobrancaContrato, criarOuBuscarCliente } from "@/lib/asaas";
 import { validarCpf } from "@/lib/cpf";
-import { sendInscricaoPremioEquipeEmail, sendInscricaoPremioParticipanteEmail } from "@/lib/email";
 import { tamanhoArquivoPrivado } from "@/lib/ebookStorage";
 import { criarSessaoEnvioPublico, sessaoEnvioPublicoValida, type SessaoEnvioPublico } from "@/lib/impressaoPublico";
 import {
   PREMIO_ARQUIVOS,
-  PREMIO_EMAIL_COPIA,
-  PREMIO_EMAIL_PADRAO,
   PREMIO_VALOR_CENTAVOS,
   arquivosDaForma,
   extensaoDoArquivo,
@@ -21,14 +18,8 @@ import {
   type DadosInscricaoPremio,
   type FormaPagamentoPremio,
 } from "@/lib/premio";
-import { linkArquivoPremio } from "@/lib/premioLinks";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { verificarTurnstile } from "@/lib/turnstile";
-
-function tamanhoLegivel(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 /** Passo 1: confere o anti-robô e entrega a pasta de envio assinada e com validade. */
 export async function iniciarEnvioPremio(turnstileToken: string | null): Promise<{ error?: string; sessao?: SessaoEnvioPublico }> {
@@ -42,10 +33,9 @@ export async function iniciarEnvioPremio(turnstileToken: string | null): Promise
 
 /**
  * Passo 2: com os arquivos já enviados, confere tudo.
- * - "comprovante" (Pix direto para o Instituto): manda a inscrição por e-mail à organização, como sempre.
- * - "cartao" (cartão de crédito à vista pela plataforma): guarda a inscrição como "aguardando pagamento" e devolve
- *   o link de pagamento da Asaas. A organização só recebe o e-mail quando o webhook confirmar o pagamento
- *   (lib/premioPagamento.ts), e a pessoa não envia comprovante.
+ * Pix ou cartão de crédito à vista, os dois pela plataforma: guarda a inscrição como "aguardando pagamento" e devolve
+ * o link de pagamento da Asaas. A organização só recebe o e-mail quando o webhook confirmar o pagamento
+ * (lib/premioPagamento.ts), e a pessoa não envia comprovante. O Pix por fora, com comprovante, foi retirado.
  */
 export async function enviarInscricaoPremio(
   dados: DadosInscricaoPremio,
@@ -55,16 +45,14 @@ export async function enviarInscricaoPremio(
 ): Promise<{ error?: string; ok?: boolean; pagamentoUrl?: string }> {
   if (!sessaoEnvioPublicoValida(sessao)) return { error: "O envio expirou. Recarregue a página e envie os arquivos de novo." };
 
-  const forma: FormaPagamentoPremio = pagamento?.forma === "cartao" ? "cartao" : "comprovante";
+  if (pagamento?.forma !== "pix" && pagamento?.forma !== "cartao") return { error: "Escolha a forma de pagamento." };
+  const forma: FormaPagamentoPremio = pagamento.forma;
 
   const erroDados = validarDadosPremio(dados);
   if (erroDados) return { error: erroDados };
 
-  let cpf = "";
-  if (forma === "cartao") {
-    cpf = String(pagamento.cpf ?? "").replace(/\D/g, "");
-    if (!validarCpf(cpf)) return { error: "Informe um CPF válido para o pagamento." };
-  }
+  const cpf = String(pagamento.cpf ?? "").replace(/\D/g, "");
+  if (!validarCpf(cpf)) return { error: "Informe um CPF válido para o pagamento." };
 
   const email = String(dados.email).trim();
   const permitido =
@@ -72,7 +60,6 @@ export async function enviarInscricaoPremio(
     (await checkRateLimit(`premio-inscricao-email:${email.toLowerCase()}`, 6, 24 * 60));
   if (!permitido) return { error: "Muitas inscrições em pouco tempo. Aguarde um pouco e tente de novo." };
 
-  const arquivos: Array<{ rotulo: string; nomeOriginal: string; tamanho: string; url: string }> = [];
   const nomesOk: Partial<Record<ArquivoPremio, string>> = {};
   for (const tipo of arquivosDaForma(forma)) {
     const nome = String(nomes?.[tipo] ?? "");
@@ -84,7 +71,6 @@ export async function enviarInscricaoPremio(
     const erro = validarArquivoPremio(tipo, nome, bytes);
     if (erro) return { error: erro };
     nomesOk[tipo] = nome.slice(0, 200);
-    arquivos.push({ rotulo: PREMIO_ARQUIVOS[tipo].rotulo, nomeOriginal: nome.slice(0, 200), tamanho: tamanhoLegivel(bytes), url: linkArquivoPremio(caminho) });
   }
 
   const limpo = {
@@ -97,33 +83,7 @@ export async function enviarInscricaoPremio(
   };
   const registro = { ...limpo, telefone: limpo.telefone.slice(0, 30), pasta: sessao.pasta, nomesArquivos: JSON.stringify(nomesOk) };
 
-  if (forma === "cartao") return iniciarPagamentoCartao(registro, cpf);
-
-  try {
-    await sendInscricaoPremioEquipeEmail({
-      destino: process.env.PREMIO_EMAIL_DESTINO || PREMIO_EMAIL_PADRAO,
-      copia: process.env.PREMIO_EMAIL_COPIA || PREMIO_EMAIL_COPIA,
-      ...limpo,
-      arquivos,
-      pagamento: { forma: "comprovante" },
-    });
-  } catch (err) {
-    console.error("[premio] Falha ao enviar a inscrição por e-mail:", err);
-    return { error: "Não conseguimos enviar a inscrição agora. Tente de novo em alguns minutos." };
-  }
-  // Registro para o contador do painel admin. Se falhar, a inscrição já foi entregue por e-mail:
-  // só registramos o erro no log, sem avisar o participante de um problema que não é dele.
-  try {
-    await prisma.inscricaoPremio.create({ data: registro });
-  } catch (err) {
-    console.error("[premio] Falha ao registrar a inscrição no banco:", err);
-  }
-  try {
-    await sendInscricaoPremioParticipanteEmail(email, { nome: limpo.nome, titulo: limpo.titulo, categoria: limpo.categoria });
-  } catch (err) {
-    console.error("[premio] Falha ao enviar a confirmação ao participante:", err);
-  }
-  return { ok: true };
+  return iniciarPagamento(registro, cpf, forma);
 }
 
 /** Telefone para a Asaas: só DDD + número (10 ou 11 dígitos), sem o 55 do país; fora disso não envia. */
@@ -133,16 +93,17 @@ function telefoneParaAsaas(telefone: string): string | undefined {
   return d.length === 10 || d.length === 11 ? d : undefined;
 }
 
-/** Cria a inscrição "aguardando pagamento" e a cobrança de cartão à vista na Asaas; devolve a página de pagamento. */
-async function iniciarPagamentoCartao(
+/** Cria a inscrição "aguardando pagamento" e a cobrança (Pix ou cartão à vista) na Asaas; devolve a página de pagamento. */
+async function iniciarPagamento(
   registro: { nome: string; nomeArtistico: string; telefone: string; email: string; titulo: string; categoria: string; pasta: string; nomesArquivos: string },
-  cpf: string
+  cpf: string,
+  forma: "pix" | "cartao"
 ): Promise<{ error?: string; ok?: boolean; pagamentoUrl?: string }> {
   const token = crypto.randomBytes(24).toString("base64url");
   let inscricao;
   try {
     inscricao = await prisma.inscricaoPremio.create({
-      data: { ...registro, formaPagamento: "cartao", pagamentoStatus: "aguardando", token, valorCentavos: PREMIO_VALOR_CENTAVOS },
+      data: { ...registro, formaPagamento: forma, pagamentoStatus: "aguardando", token, valorCentavos: PREMIO_VALOR_CENTAVOS },
     });
   } catch (err) {
     console.error("[premio] Falha ao criar a inscrição para pagamento:", err);
@@ -162,7 +123,7 @@ async function iniciarPagamentoCartao(
   const base = {
     customerId,
     valueCentavos: PREMIO_VALOR_CENTAVOS,
-    billingType: "CREDIT_CARD" as const,
+    billingType: forma === "pix" ? ("PIX" as const) : ("CREDIT_CARD" as const),
     description: `Taxa de inscrição - 1º Prêmio Literário Autores do Brasil 2027 - ${registro.categoria}`.slice(0, 500),
     externalReference: `premio-${inscricao.id}`,
   };

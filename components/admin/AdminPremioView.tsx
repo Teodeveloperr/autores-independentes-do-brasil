@@ -11,12 +11,19 @@ const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { s
 
 // Como a taxa foi/será paga e em que pé está (a lista mostra todas as inscrições, inclusive as que ainda aguardam pagamento).
 const PAGAMENTO_ROTULO: Record<string, { texto: string; cor: string }> = {
-  comprovante: { texto: "Pix: conferir comprovante", cor: "#A87900" },
-  aguardando: { texto: "Cartão: aguardando pagamento", cor: "#666" },
-  pago: { texto: "Cartão: pago ✅", cor: "#009B3A" },
-  cancelado: { texto: "Cartão: cancelado", cor: "#999" },
-  estornado: { texto: "Cartão: estornado", cor: "#C0392B" },
+  comprovante: { texto: "Pix por fora: conferir comprovante (antigo)", cor: "#A87900" },
+  aguardando: { texto: "Aguardando pagamento", cor: "#666" },
+  pago: { texto: "Pago ✅", cor: "#009B3A" },
+  cancelado: { texto: "Cancelado", cor: "#999" },
+  estornado: { texto: "Estornado", cor: "#C0392B" },
 };
+
+/** "Pix" ou "Cartão" (a forma que a pessoa escolheu), seguido da situação do pagamento. */
+function pagamentoTexto(i: Pick<InscricaoPremioRow, "formaPagamento" | "pagamentoStatus">): string {
+  const situacao = PAGAMENTO_ROTULO[i.pagamentoStatus]?.texto ?? i.pagamentoStatus;
+  if (i.pagamentoStatus === "comprovante") return situacao;
+  return `${i.formaPagamento === "pix" ? "Pix" : "Cartão"}: ${situacao}`;
+}
 
 function repasseTexto(i: InscricaoPremioRow): string | null {
   if (i.pagamentoStatus !== "pago" && i.pagamentoStatus !== "estornado") return null;
@@ -37,11 +44,12 @@ export default function AdminPremioView({ inscricoes: todas }: { inscricoes: Ins
   const [pagamento, setPagamento] = useState("");
   const [busca, setBusca] = useState("");
 
-  // "Inscrições recebidas" são as efetivas: Pix com comprovante ou cartão já pago. Quem ainda está na página de pagamento
+  // "Inscrições recebidas" são as efetivas: pagas pela plataforma (Pix ou cartão) ou, nas antigas, Pix com comprovante. Quem ainda está na página de pagamento
   // (ou desistiu) aparece na lista, mas não entra na contagem.
   const inscricoes = useMemo(() => todas.filter((i) => i.pagamentoStatus === "comprovante" || i.pagamentoStatus === "pago"), [todas]);
   const aguardando = todas.filter((i) => i.pagamentoStatus === "aguardando").length;
-  const cartaoPagas = todas.filter((i) => i.pagamentoStatus === "pago").length;
+  const pixPagas = todas.filter((i) => i.pagamentoStatus === "pago" && i.formaPagamento === "pix").length;
+  const cartaoPagas = todas.filter((i) => i.pagamentoStatus === "pago" && i.formaPagamento === "cartao").length;
   const repassado = todas.filter((i) => i.repasseStatus === "transferido").reduce((s, i) => s + (i.repasseValorCentavos ?? 0), 0);
   const aRepassar = todas
     .filter((i) => i.pagamentoStatus === "pago" && i.repasseStatus !== "transferido" && i.repasseStatus !== "cancelado")
@@ -69,7 +77,7 @@ export default function AdminPremioView({ inscricoes: todas }: { inscricoes: Ins
     baixarCsv(
       "inscricoes-premio.csv",
       ["Nº", "Data", "Nome completo", "Nome artístico", "Telefone", "E-mail", "Título do livro", "Categoria", "Pagamento", "Repasse"],
-      lista.map((i) => [i.numero, dataHora(i.createdAt), i.nome, i.nomeArtistico, i.telefone, i.email, i.titulo, i.categoria, PAGAMENTO_ROTULO[i.pagamentoStatus]?.texto ?? i.pagamentoStatus, repasseTexto(i) ?? ""])
+      lista.map((i) => [i.numero, dataHora(i.createdAt), i.nome, i.nomeArtistico, i.telefone, i.email, i.titulo, i.categoria, pagamentoTexto(i), repasseTexto(i) ?? ""])
     );
   }
 
@@ -82,6 +90,7 @@ export default function AdminPremioView({ inscricoes: todas }: { inscricoes: Ins
           ["Inscrições recebidas", inscricoes.length],
           ["Hoje", hojeQtd],
           ["Autores diferentes", autoresUnicos],
+          ["Pagas no Pix", pixPagas],
           ["Pagas no cartão", cartaoPagas],
           ["Aguardando pagamento", aguardando],
           ["Repassado ao Instituto", reais(repassado)],
@@ -105,8 +114,9 @@ export default function AdminPremioView({ inscricoes: todas }: { inscricoes: Ins
           ))}
         </div>
         <p style={{ fontSize: "12px", color: "#666", margin: "12px 0 0" }}>
-          Conta as inscrições efetivas feitas no site a partir de 23/11/2026: Pix com comprovante (a organização confere) ou cartão já pago. O cartão
-          pago pela plataforma é confirmado sozinho e o valor líquido vai por Pix para o Instituto quando a Asaas libera o saldo (cerca de 32 dias).
+          Conta as inscrições efetivas feitas no site a partir de 23/11/2026: pagas pela plataforma (Pix ou cartão, confirmadas sozinhas) e as antigas
+          com Pix por fora e comprovante. De cada pagamento da plataforma, 90% vai por Pix para o Instituto quando a Asaas libera o saldo (Pix: na
+          hora; cartão: cerca de 32 dias) e 10% fica com a plataforma.
         </p>
       </div>
 
@@ -166,7 +176,7 @@ export default function AdminPremioView({ inscricoes: todas }: { inscricoes: Ins
                     <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE" }}>{i.titulo}</td>
                     <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE" }}>{i.categoria}</td>
                     <td style={{ padding: "8px 10px", borderBottom: "1px solid #EEE" }}>
-                      <span style={{ color: PAGAMENTO_ROTULO[i.pagamentoStatus]?.cor ?? "#666", fontWeight: 600 }}>{PAGAMENTO_ROTULO[i.pagamentoStatus]?.texto ?? i.pagamentoStatus}</span>
+                      <span style={{ color: PAGAMENTO_ROTULO[i.pagamentoStatus]?.cor ?? "#666", fontWeight: 600 }}>{pagamentoTexto(i)}</span>
                       {i.valorCentavos != null && <div style={{ color: "#666" }}>{reais(i.valorCentavos)}</div>}
                       {repasseTexto(i) && <div style={{ fontSize: "11px", color: i.repasseStatus === "erro" ? "#C0392B" : "#666", marginTop: "2px" }}>{repasseTexto(i)}</div>}
                     </td>

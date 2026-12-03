@@ -12,14 +12,34 @@ export const PREMIO_WHATSAPP_ESTORNO = "(79) 99182-1546";
 export const PREMIO_WHATSAPP_ESTORNO_LINK = "https://wa.me/5579991821546";
 
 /**
- * Conta que recebe a taxa. Pix direto: vai para esta chave. Pagamento pela plataforma: a Asaas recebe e o
- * sistema repassa o valor LÍQUIDO (já sem a tarifa) para a mesma chave. Pode ser trocada pelas variáveis de
+ * Conta do Instituto que recebe a parte dele da taxa. Pagamento pela plataforma: a Asaas recebe e o
+ * sistema repassa 90% do valor pago (PREMIO_REPASSE_PERCENTUAL) por Pix para esta chave. Pode ser trocada pelas variáveis de
  * ambiente PREMIO_PIX_CHAVE e PREMIO_PIX_TIPO (CPF, CNPJ, EMAIL, PHONE ou EVP).
  */
 export const PREMIO_PIX_INSTITUTO = { chave: "institutopalavraqueliberta@gmail.com", tipo: "EMAIL", favorecido: "Instituto Palavra que Liberta" } as const;
 
-/** Como a taxa foi/será paga: Pix direto com comprovante, ou cartão de crédito à vista pela plataforma. */
-export type FormaPagamentoPremio = "comprovante" | "cartao";
+/**
+ * Parte da taxa repassada ao Instituto Palavra que Liberta nos pagamentos feitos pela plataforma (Pix e cartão): 90% do valor
+ * PAGO (R$ 168,30 de R$ 187,00). Os outros 10% ficam com a plataforma, que absorve a tarifa da Asaas.
+ */
+export const PREMIO_REPASSE_PERCENTUAL = 90;
+
+/**
+ * A regra 90/10 vale só para inscrições CRIADAS a partir deste instante (decisão de 03/12/2026). Quem se inscreveu antes aceitou a
+ * regra antiga (100% do valor líquido ao Instituto) e segue com ela, mesmo que o repasse ainda esteja pendente.
+ */
+export const PREMIO_REPASSE_90_10_DESDE = new Date("2026-12-03T11:34:23-03:00");
+
+/** Valor, em centavos, que sai para o Instituto de uma taxa paga (arredonda para baixo). */
+export function repasseInstitutoCentavos(valorPagoCentavos: number): number {
+  return Math.floor((valorPagoCentavos * PREMIO_REPASSE_PERCENTUAL) / 100);
+}
+
+/**
+ * Como a taxa foi/será paga: Pix ou cartão de crédito à vista, os dois pela plataforma (Asaas). "comprovante" (Pix por fora,
+ * com comprovante anexado) não é mais oferecido: só existe em inscrições antigas.
+ */
+export type FormaPagamentoPremio = "pix" | "cartao" | "comprovante";
 
 /** Situação do pagamento: "comprovante" (a organização confere), ou, no cartão: aguardando, pago, cancelado, estornado. */
 export type PagamentoStatusPremio = "comprovante" | "aguardando" | "pago" | "cancelado" | "estornado";
@@ -60,7 +80,7 @@ export const PREMIO_ORDEM_ARQUIVOS: ArquivoPremio[] = ["capa", "miolo", "comprov
 
 /** Arquivos que a pessoa envia: quem paga pela plataforma não manda comprovante (a Asaas confirma o pagamento). */
 export function arquivosDaForma(forma: FormaPagamentoPremio): ArquivoPremio[] {
-  return forma === "cartao" ? PREMIO_ORDEM_ARQUIVOS.filter((a) => a !== "comprovante") : PREMIO_ORDEM_ARQUIVOS;
+  return forma === "comprovante" ? PREMIO_ORDEM_ARQUIVOS : PREMIO_ORDEM_ARQUIVOS.filter((a) => a !== "comprovante");
 }
 
 const TIPOS: Record<string, string> = {

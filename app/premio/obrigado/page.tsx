@@ -14,7 +14,7 @@ const botao: React.CSSProperties = { display: "inline-block", background: "#0027
 const titulo: React.CSSProperties = { fontSize: "24px", fontWeight: 700, color: "#002776", marginBottom: "12px" };
 const texto: React.CSSProperties = { fontSize: "14px", color: "#444", lineHeight: 1.7, marginBottom: "16px" };
 
-// Página para onde a Asaas devolve quem pagou a taxa de inscrição do prêmio no cartão. O código (token) é
+// Página para onde a Asaas devolve quem pagou a taxa de inscrição do prêmio (Pix ou cartão). O código (token) é
 // aleatório, conhecido só por quem fez a inscrição; a página não mostra dados pessoais, só o estado do pagamento.
 export default async function PremioObrigadoPage({ searchParams }: { searchParams: Promise<{ i?: string }> }) {
   const { i: token } = await searchParams;
