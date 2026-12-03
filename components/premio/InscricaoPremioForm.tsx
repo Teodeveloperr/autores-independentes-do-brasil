@@ -179,7 +179,7 @@ export default function InscricaoPremioForm() {
             <span>
               <b>Pix, pela plataforma</b>
               <br />
-              <span style={{ color: "#555" }}>Você recebe o QR Code e o Pix copia e cola em uma página segura e a inscrição é confirmada na hora, <b>sem enviar comprovante</b>.</span>
+              <span style={{ color: "#555" }}>Você recebe o QR Code e o Pix copia e cola em uma página segura e a inscrição é confirmada na hora.</span>
             </span>
           </label>
           <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "14px", cursor: "pointer" }}>
@@ -187,7 +187,7 @@ export default function InscricaoPremioForm() {
             <span>
               <b>Cartão de crédito à vista, pela plataforma</b>
               <br />
-              <span style={{ color: "#555" }}>Você paga em uma página segura e a inscrição é confirmada na hora, <b>sem enviar comprovante</b>.</span>
+              <span style={{ color: "#555" }}>Você paga em uma página segura e a inscrição é confirmada na hora.</span>
             </span>
           </label>
         </div>
