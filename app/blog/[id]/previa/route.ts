@@ -16,8 +16,8 @@ const ALTURA = 630;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const artigo = await prisma.article.findUnique({ where: { id }, select: { capaUrl: true } });
-  if (!artigo) return new Response("Artigo não encontrado", { status: 404 });
+  const artigo = await prisma.article.findUnique({ where: { id }, select: { capaUrl: true, status: true } });
+  if (!artigo || artigo.status !== "publicado") return new Response("Artigo não encontrado", { status: 404 });
 
   // Sem imagem de destaque, usa a prévia padrão do site.
   if (!artigo.capaUrl) {

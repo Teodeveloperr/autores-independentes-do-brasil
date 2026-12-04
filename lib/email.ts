@@ -867,3 +867,21 @@ export async function sendInscricaoPremioParticipanteEmail(
     `,
   });
 }
+
+/** Aviso ao admin: um colaborador enviou um artigo (fica pendente até o admin aprovar). */
+export async function sendArtigoColaboradorAvisoEmail(info: { titulo: string; nome: string; email: string }) {
+  await enviarEOuFalhar({
+    from: EMAIL_FROM,
+    to: EMAIL_CONTATO,
+    replyTo: info.email,
+    subject: `Novo artigo de colaborador para aprovar: ${info.titulo}`.slice(0, 200),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
+        <h2 style="color: #002776;">Novo artigo para aprovar</h2>
+        <p><b>Título:</b> ${escaparHtml(info.titulo)}</p>
+        <p><b>Colaborador(a):</b> ${escaparHtml(info.nome)} (${escaparHtml(info.email)})</p>
+        <p style="font-size: 13px; color: #666;">O artigo ainda não está no blog. Para ler, ajustar e publicar, entre no painel admin, na aba Blog, em &quot;Artigos de colaboradores aguardando aprovação&quot;. Responder a este e-mail fala direto com o colaborador.</p>
+      </div>
+    `,
+  });
+}

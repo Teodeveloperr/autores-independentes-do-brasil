@@ -18,6 +18,8 @@ import { liberarAcessoEbook, revogarAcessoEbook, enviarEmailAcessoLiberado } fro
 import { autorTemRepasseEbookPendente } from "@/lib/pedidoEbook";
 import { TODOS_PLANOS, planoAdminExpiraEm, type CicloConcessaoAdmin } from "@/lib/plans";
 import { sanitizeExternalUrl } from "@/lib/format";
+import { CONVITE_ARTIGO_DIAS_MAX, CONVITE_ARTIGO_USOS_MAX } from "@/lib/blogColaborador";
+import { gerarTokenConvite } from "@/lib/conviteArtigo";
 import { extrairYoutubeId } from "@/lib/youtube";
 import { CHAT_NOME_ADMIN } from "@/lib/chat";
 import { MESES_EVENTO } from "@/lib/painelOptions";
@@ -584,6 +586,39 @@ export async function updateArticle(id: string, formData: FormData): Promise<{ e
   await prisma.article.update({ where: { id }, data: parsed.data });
   revalidatePath("/admin");
   revalidatePath("/blog");
+  return {};
+}
+
+/** Convite para um colaborador escrever um artigo no blog sem ter conta: devolve o código que vai no link. */
+export async function criarConviteArtigo(nome: string, dias: number, usos: number): Promise<{ error?: string; token?: string }> {
+  await requireAdmin();
+  const diasOk = Math.floor(Number(dias));
+  const usosOk = Math.floor(Number(usos));
+  if (!(diasOk >= 1 && diasOk <= CONVITE_ARTIGO_DIAS_MAX)) return { error: `A validade deve ficar entre 1 e ${CONVITE_ARTIGO_DIAS_MAX} dias.` };
+  if (!(usosOk >= 1 && usosOk <= CONVITE_ARTIGO_USOS_MAX)) return { error: `O número de artigos deve ficar entre 1 e ${CONVITE_ARTIGO_USOS_MAX}.` };
+  const token = gerarTokenConvite();
+  await prisma.conviteArtigo.create({
+    data: { token, nome: String(nome ?? "").trim().slice(0, 120) || null, expiraEm: new Date(Date.now() + diasOk * 24 * 60 * 60 * 1000), usosMax: usosOk },
+  });
+  revalidatePath("/admin");
+  return { token };
+}
+
+/** Cancela um convite: o link deixa de funcionar na hora. Artigos já enviados por ele continuam na fila. */
+export async function revogarConviteArtigo(id: string) {
+  await requireAdmin();
+  await prisma.conviteArtigo.delete({ where: { id } }).catch(() => undefined);
+  revalidatePath("/admin");
+}
+
+/** Aprova um artigo de colaborador: passa a aparecer no blog, com a data de hoje. */
+export async function aprovarArtigo(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
+  const r = await prisma.article.updateMany({ where: { id, status: "pendente" }, data: { status: "publicado", createdAt: new Date() } });
+  if (r.count === 0) return { error: "Este artigo não está mais aguardando aprovação." };
+  revalidatePath("/admin");
+  revalidatePath("/blog");
+  revalidatePath("/");
   return {};
 }
 

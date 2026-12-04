@@ -404,6 +404,28 @@ model Article {
   autorNome String
   capaUrl   String?
 
+  // Artigos de colaboradores (quem recebeu um link de convite, sem conta): entram "pendente" e só aparecem no blog depois
+  // que o admin aprova ("publicado"). Os artigos do próprio coletivo nascem "publicado".
+  status           String  @default("publicado")
+  colaborador      Boolean @default(false)
+  // E-mail de contato do colaborador: só o admin vê, nunca vai para o site.
+  colaboradorEmail String?
+
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+// Link de convite para escrever um artigo no blog sem ter conta: o admin gera, manda por WhatsApp/e-mail e o link vale
+// por tempo e número de envios limitados. O token é aleatório e só existe aqui e no link.
+model ConviteArtigo {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  // Para quem é o convite (só para o admin se organizar).
+  nome      String?
+  expiraEm  DateTime
+  usosMax   Int      @default(1)
+  usos      Int      @default(0)
   createdAt DateTime @default(now())
 }
 

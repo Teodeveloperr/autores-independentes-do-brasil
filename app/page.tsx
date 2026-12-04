@@ -36,6 +36,7 @@ export default async function HomePage() {
       include: { author: true },
     }),
     prisma.article.findMany({
+      where: { status: "publicado" },
       orderBy: { createdAt: "desc" },
       take: 3,
     }),

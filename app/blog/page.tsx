@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Blog" };
 
 export default async function BlogPage() {
-  const artigos = await prisma.article.findMany({ orderBy: { createdAt: "desc" } });
+  const artigos = await prisma.article.findMany({ where: { status: "publicado" }, orderBy: { createdAt: "desc" } });
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>

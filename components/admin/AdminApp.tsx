@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { adminLogout } from "@/app/admin/actions";
-import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow } from "./types";
+import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow } from "./types";
 import AdminPremioView from "./AdminPremioView";
 import AdminLeadsView from "./AdminLeadsView";
 import AdminAgendaView from "./AdminAgendaView";
@@ -58,6 +58,7 @@ export default function AdminApp({
   pedidosKit,
   inscricoesPremio,
   leadsEbook,
+  convitesArtigo,
   totpEnabled,
   premiumPlusPixKey,
   premiumPlusPixKeyType,
@@ -83,6 +84,7 @@ export default function AdminApp({
   pedidosImpressao: PedidoImpressaoAdminRow[];
   inscricoesPremio: InscricaoPremioRow[];
   leadsEbook: LeadEbookRow[];
+  convitesArtigo: ConviteArtigoRow[];
   pedidosKit: PedidoKitAdminRow[];
   totpEnabled: boolean;
   premiumPlusPixKey: string | null;
@@ -93,6 +95,8 @@ export default function AdminApp({
   const [view, setView] = useState<AdminView>("dash");
   const totalLivros = autores.reduce((sum, a) => sum + a._count.books, 0);
   // Pedidos de impressão que ainda ninguém da equipe tratou (situação "Enviado").
+  // Artigos de colaboradores esperando a aprovação do admin.
+  const artigosPendentes = artigos.filter((a) => a.status === "pendente").length;
   const novosImpressao = pedidosImpressao.filter((p) => p.status === "enviado").length;
 
   // Só as inscrições efetivas (Pix com comprovante ou cartão pago) entram na contagem do menu.
@@ -111,7 +115,12 @@ export default function AdminApp({
         <button onClick={() => setView("agenda")} style={sidebarBtn(view === "agenda")}>📅 Agenda do Coletivo</button>
         <button onClick={() => setView("oportunidades")} style={sidebarBtn(view === "oportunidades")}>🚀 Oportunidades</button>
         <button onClick={() => setView("galeria")} style={sidebarBtn(view === "galeria")}>🖼️ Galeria do Coletivo</button>
-        <button onClick={() => setView("blog")} style={sidebarBtn(view === "blog")}>📝 Blog do Coletivo</button>
+        <button onClick={() => setView("blog")} style={sidebarBtn(view === "blog")}>
+          📝 Blog do Coletivo
+          {artigosPendentes > 0 && (
+            <span style={{ marginLeft: "auto", background: "#FFDF00", color: "#002776", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{artigosPendentes}</span>
+          )}
+        </button>
         <button onClick={() => setView("talkshow")} style={sidebarBtn(view === "talkshow")}>🎙️ Talk Show / Conteúdos</button>
         <button onClick={() => setView("chat")} style={sidebarBtn(view === "chat")}>🗨️ Chat da Comunidade</button>
         <button onClick={() => setView("autores")} style={sidebarBtn(view === "autores")}>✍️ Autores</button>
@@ -197,7 +206,7 @@ export default function AdminApp({
                 </div>
                 <div style={{ background: "white", borderRadius: "10px", padding: "20px" }}>
                   <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>📝 Artigos no blog</div>
-                  <div style={{ fontSize: "28px", fontWeight: 700, color: "#002776" }}>{artigos.length}</div>
+                  <div style={{ fontSize: "28px", fontWeight: 700, color: "#002776" }}>{artigos.filter((a) => a.status === "publicado").length}</div>
                 </div>
               </div>
               <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
@@ -245,7 +254,7 @@ export default function AdminApp({
           {view === "agenda" && <AdminAgendaView eventos={eventos} />}
           {view === "oportunidades" && <AdminOportunidadesView oportunidades={oportunidades} />}
           {view === "galeria" && <AdminGaleriaView fotos={fotos} />}
-          {view === "blog" && <AdminBlogView artigos={artigos} />}
+          {view === "blog" && <AdminBlogView artigos={artigos} convites={convitesArtigo} />}
           {view === "talkshow" && <AdminTalkShowView videos={talkShowVideos} />}
           {view === "chat" && <AdminChatView />}
           {view === "autores" && <AdminAutoresView autores={autores} />}

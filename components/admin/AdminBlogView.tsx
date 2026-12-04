@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { uploadImage } from "@/lib/upload-client";
-import { addArticle, updateArticle, removeArticle } from "@/app/admin/actions";
+import { addArticle, updateArticle, removeArticle, aprovarArtigo, criarConviteArtigo, revogarConviteArtigo } from "@/app/admin/actions";
+import { copiarTexto } from "@/lib/copiarTexto";
+import { CONVITE_ARTIGO_DIAS_MAX, CONVITE_ARTIGO_DIAS_PADRAO, CONVITE_ARTIGO_USOS_MAX, linkConviteArtigo } from "@/lib/blogColaborador";
 import { CATEGORIAS_BLOG as CATEGORIAS } from "@/lib/adminOptions";
-import type { Article } from "./types";
+import type { Article, ConviteArtigoRow } from "./types";
 
 function wrapSelection(textarea: HTMLTextAreaElement, before: string, after: string = before) {
   const { selectionStart, selectionEnd, value, scrollTop } = textarea;
@@ -43,7 +45,10 @@ const toolbarBtnStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-export default function AdminBlogView({ artigos }: { artigos: Article[] }) {
+export default function AdminBlogView({ artigos: todos, convites }: { artigos: Article[]; convites: ConviteArtigoRow[] }) {
+  // Os de colaboradores esperam aprovação ("pendente"); só os publicados aparecem no blog e na lista de baixo.
+  const pendentes = todos.filter((a) => a.status === "pendente");
+  const artigos = todos.filter((a) => a.status !== "pendente");
   const capa = useImageUpload("blog-capas");
   const [pending, startTransition] = useTransition();
   const [enviandoImagemConteudo, setEnviandoImagemConteudo] = useState(false);
@@ -52,7 +57,64 @@ export default function AdminBlogView({ artigos }: { artigos: Article[] }) {
   const conteudoRef = useRef<HTMLTextAreaElement>(null);
   const router = useRouter();
 
-  const editing = artigos.find((a) => a.id === editingId) ?? null;
+  const editing = todos.find((a) => a.id === editingId) ?? null;
+  const [lendoId, setLendoId] = useState<string | null>(null);
+  // Momento em que a tela abriu (para marcar convites vencidos sem chamar Date.now durante a renderização).
+  const [agora] = useState(() => Date.now());
+  const [conviteNome, setConviteNome] = useState("");
+  const [conviteDias, setConviteDias] = useState(CONVITE_ARTIGO_DIAS_PADRAO);
+  const [conviteUsos, setConviteUsos] = useState(1);
+  const [conviteErro, setConviteErro] = useState("");
+  const [copiadoId, setCopiadoId] = useState<string | null>(null);
+  const [novoLink, setNovoLink] = useState("");
+
+  async function copiarLink(id: string, link: string) {
+    if (await copiarTexto(link)) {
+      setCopiadoId(id);
+      setTimeout(() => setCopiadoId(null), 2200);
+    }
+  }
+
+  function gerarConvite() {
+    setConviteErro("");
+    startTransition(async () => {
+      const r = await criarConviteArtigo(conviteNome, conviteDias, conviteUsos);
+      if (r.error || !r.token) {
+        setConviteErro(r.error ?? "Não foi possível criar o convite.");
+        return;
+      }
+      const link = linkConviteArtigo(r.token, window.location.origin);
+      setNovoLink(link);
+      setConviteNome("");
+      await copiarLink("novo", link);
+      router.refresh();
+    });
+  }
+
+  function aprovar(id: string) {
+    startTransition(async () => {
+      const r = await aprovarArtigo(id);
+      if (r.error) window.alert(r.error);
+      router.refresh();
+    });
+  }
+
+  function recusar(id: string) {
+    if (!window.confirm("Recusar e apagar este artigo de colaborador? Isso não pode ser desfeito.")) return;
+    if (editingId === id) setEditingId(null);
+    startTransition(async () => {
+      await removeArticle(id);
+      router.refresh();
+    });
+  }
+
+  function revogar(id: string) {
+    if (!window.confirm("Cancelar este convite? O link deixa de funcionar na hora.")) return;
+    startTransition(async () => {
+      await revogarConviteArtigo(id);
+      router.refresh();
+    });
+  }
 
   useEffect(() => {
     capa.setUrl(editing?.capaUrl ?? "");
@@ -94,6 +156,100 @@ export default function AdminBlogView({ artigos }: { artigos: Article[] }) {
       <p style={{ fontSize: "13px", color: "#666", marginBottom: "20px" }}>
         Estes artigos aparecem na página pública &quot;Blog&quot; para todos os visitantes.
       </p>
+
+      {pendentes.length > 0 && (
+        <div style={{ background: "#FFF8E1", border: "1px solid #F0D98A", borderRadius: "10px", padding: "20px", marginBottom: "20px" }}>
+          <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#7A5A12", margin: "0 0 4px" }}>⏳ Artigos de colaboradores aguardando aprovação ({pendentes.length})</h3>
+          <p style={{ fontSize: "12px", color: "#7A5A12", margin: "0 0 14px" }}>Ainda não estão no blog. Leia, ajuste se precisar (✏️ abre o formulário abaixo) e aprove ou recuse.</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {pendentes.map((a) => (
+              <div key={a.id} style={{ background: "white", borderRadius: "8px", padding: "14px" }}>
+                <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                  <div style={{ flex: 1, minWidth: "200px" }}>
+                    <div style={{ fontWeight: 700, fontSize: "14px" }}>{a.titulo}</div>
+                    <div style={{ fontSize: "12px", color: "#666" }}>{a.categoria} • {a.autorNome}{a.colaboradorEmail ? ` • ${a.colaboradorEmail}` : ""}</div>
+                  </div>
+                  <button type="button" onClick={() => setLendoId(lendoId === a.id ? null : a.id)} style={{ background: "white", border: "1px solid #DDD", borderRadius: "6px", padding: "8px 12px", fontSize: "13px" }}>
+                    {lendoId === a.id ? "Fechar texto" : "Ler texto"}
+                  </button>
+                  <button type="button" title="Editar antes de aprovar" onClick={() => { setEditingId(a.id); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ background: "white", border: "1px solid #DDD", borderRadius: "6px", width: "36px", height: "36px", fontSize: "13px" }}>✏️</button>
+                  <button type="button" onClick={() => aprovar(a.id)} disabled={pending} style={{ background: "#009B3A", color: "white", border: "none", borderRadius: "6px", padding: "9px 14px", fontSize: "13px", fontWeight: 700 }}>Aprovar e publicar</button>
+                  <button type="button" onClick={() => recusar(a.id)} disabled={pending} style={{ background: "white", border: "1px solid #DDD", color: "#C0392B", borderRadius: "6px", padding: "9px 14px", fontSize: "13px", fontWeight: 600 }}>Recusar</button>
+                </div>
+                {lendoId === a.id && (
+                  <div style={{ marginTop: "12px", borderTop: "1px solid #EEE", paddingTop: "12px" }}>
+                    {a.capaUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element -- prévia da capa enviada pelo colaborador
+                      <img src={a.capaUrl} alt="" style={{ maxWidth: "260px", height: "auto", borderRadius: "6px", marginBottom: "10px", display: "block" }} />
+                    )}
+                    <p style={{ fontSize: "13px", color: "#444", fontStyle: "italic", margin: "0 0 10px" }}>{a.resumo}</p>
+                    <div style={{ fontSize: "13px", color: "#262626", lineHeight: 1.7, whiteSpace: "pre-wrap", maxHeight: "320px", overflowY: "auto" }}>{a.conteudo}</div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ background: "white", borderRadius: "10px", padding: "20px", marginBottom: "20px" }}>
+        <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#002776", margin: "0 0 4px" }}>✉️ Convidar alguém para escrever no blog</h3>
+        <p style={{ fontSize: "12px", color: "#666", margin: "0 0 14px" }}>
+          Gere um link e envie por WhatsApp ou e-mail. A pessoa não precisa de conta: preenche o artigo e ele cai aqui, aguardando a sua aprovação. O link vence no prazo ou quando o número de artigos acabar.
+        </p>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div style={{ flex: "1 1 200px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px" }}>Para quem é (opcional)</label>
+            <input type="text" value={conviteNome} onChange={(ev) => setConviteNome(ev.target.value)} maxLength={120} placeholder="Ex: Mariana Costa" style={{ width: "100%", boxSizing: "border-box", padding: "9px", border: "1px solid #DDD", borderRadius: "6px", fontSize: "13px" }} />
+          </div>
+          <div style={{ width: "120px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px" }}>Vale por (dias)</label>
+            <input type="number" min={1} max={CONVITE_ARTIGO_DIAS_MAX} value={conviteDias} onChange={(ev) => setConviteDias(Number(ev.target.value))} style={{ width: "100%", boxSizing: "border-box", padding: "9px", border: "1px solid #DDD", borderRadius: "6px", fontSize: "13px" }} />
+          </div>
+          <div style={{ width: "120px" }}>
+            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, marginBottom: "4px" }}>Nº de artigos</label>
+            <input type="number" min={1} max={CONVITE_ARTIGO_USOS_MAX} value={conviteUsos} onChange={(ev) => setConviteUsos(Number(ev.target.value))} style={{ width: "100%", boxSizing: "border-box", padding: "9px", border: "1px solid #DDD", borderRadius: "6px", fontSize: "13px" }} />
+          </div>
+          <button type="button" onClick={gerarConvite} disabled={pending} style={{ background: "#002776", color: "white", border: "none", borderRadius: "6px", padding: "10px 16px", fontSize: "13px", fontWeight: 700, opacity: pending ? 0.7 : 1 }}>
+            Gerar link
+          </button>
+        </div>
+        {conviteErro && <p style={{ fontSize: "13px", color: "#C0392B", margin: "10px 0 0" }}>{conviteErro}</p>}
+        {novoLink && (
+          <div style={{ marginTop: "12px", background: "#F2F7F3", border: "1px solid #CFE5D6", borderRadius: "8px", padding: "10px 12px", fontSize: "13px" }}>
+            <b style={{ color: "#007A2E" }}>{copiadoId === "novo" ? "✓ Link copiado! " : "Link gerado: "}</b>
+            <span style={{ wordBreak: "break-all" }}>{novoLink}</span>
+          </div>
+        )}
+        {convites.length > 0 && (
+          <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
+            {convites.map((c) => {
+              const vencido = new Date(c.expiraEm).getTime() <= agora;
+              const esgotado = c.usos >= c.usosMax;
+              const ativo = !vencido && !esgotado;
+              return (
+                <div key={c.id} style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", fontSize: "13px", borderTop: "1px solid #EEE", paddingTop: "8px" }}>
+                  <div style={{ flex: 1, minWidth: "180px" }}>
+                    <b>{c.nome || "Sem nome"}</b>
+                    <div style={{ fontSize: "12px", color: "#666" }}>
+                      {c.usos}/{c.usosMax} artigo(s) enviado(s) • vence em {new Date(c.expiraEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: "12px", fontWeight: 700, color: ativo ? "#009B3A" : "#999" }}>{ativo ? "Ativo" : vencido ? "Vencido" : "Usado"}</span>
+                  {ativo && (
+                    <button type="button" onClick={() => copiarLink(c.id, linkConviteArtigo(c.token, window.location.origin))} style={{ background: "white", border: "1px solid #DDD", borderRadius: "6px", padding: "6px 10px", fontSize: "12px" }}>
+                      {copiadoId === c.id ? "✓ Copiado" : "Copiar link"}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => revogar(c.id)} disabled={pending} style={{ background: "white", border: "1px solid #DDD", color: "#C0392B", borderRadius: "6px", padding: "6px 10px", fontSize: "12px" }}>
+                    {ativo ? "Cancelar" : "Apagar"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
       <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr", gap: "20px", alignItems: "start" }}>
         <form
           key={editingId ?? "new"}

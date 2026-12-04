@@ -7,7 +7,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://autoresdobrasil.co
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [authors, artigos] = await Promise.all([
     prisma.author.findMany({ where: { status: "ativo" }, select: { id: true, slug: true, updatedAt: true } }),
-    prisma.article.findMany({ select: { id: true, createdAt: true } }),
+    prisma.article.findMany({ where: { status: "publicado" }, select: { id: true, createdAt: true } }),
   ]);
 
   const paginasEstaticas: MetadataRoute.Sitemap = [

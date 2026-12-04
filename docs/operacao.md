@@ -180,6 +180,23 @@ a lista, a busca e o CSV estão no admin, em **Leads do e-book**.
   listas de `lib/ebookLead.ts`; é gravada com uma chave assinada de 1 h entregue junto com o download (`chaveDoComplemento`).
   O admin mostra perfil e respostas, filtra por perfil e conta quem recebeu o link do grupo.
 
+## Artigos de colaboradores no blog (convite por link)
+
+Quem não é do admin pode escrever um artigo no blog **sem conta**, por um link de convite. Fluxo:
+
+1. No admin, **Blog do Coletivo → Convidar alguém para escrever**: informe (opcional) para quem é, por quantos dias vale (1 a 60) e quantos
+   artigos o link aceita (1 a 20). O link (`/blog/colaborar/<código>`) é copiado e enviado por WhatsApp ou e-mail.
+2. A pessoa abre o link (sem login), preenche nome, e-mail (só o admin vê), título, categoria, resumo, texto e capa (opcional, até 3 MB) e
+   envia. O envio tem anti-robô (Turnstile) e limite de tentativas. O editor tem os mesmos botões do admin (negrito, itálico, sublinhado e imagem). Só ficam imagens enviadas pelo
+   próprio formulário (pasta `blog-colaboradores/`); qualquer endereço de fora é trocado pelo texto alternativo (evita rastreio).
+3. O artigo entra como **pendente** (`Article.status`) e **não aparece** no blog, no sitemap nem na home. O admin recebe um e-mail e um número
+   amarelo no menu "Blog do Coletivo". Em **Artigos de colaboradores aguardando aprovação**: ler, editar (✏️), **Aprovar e publicar** (passa a
+   `publicado`, com a data de hoje) ou **Recusar** (apaga).
+4. No blog, o artigo aprovado mostra o nome do colaborador e a frase "Artigo de colaborador. As opiniões expressas são do(a) autor(a)...".
+
+O convite é cancelado na hora em **Cancelar** (lista de convites); links vencidos ou já usados mostram "Este convite não vale mais". O código é
+aleatório (`ConviteArtigo.token`). Capas ficam em `blog-colaboradores/` do armazenamento público e **não são apagadas** se o artigo for recusado.
+
 ## Mercado Pago (legado)
 
 Há código de assinaturas antigas (`/api/webhooks/mercadopago`) e de vínculo de conta de autor (`/api/auth/mercadopago`). O fluxo

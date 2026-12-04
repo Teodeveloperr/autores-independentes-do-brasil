@@ -44,6 +44,7 @@ export default async function AdminPage() {
     pedidosKit,
     inscricoesPremio,
     leadsEbook,
+    convitesArtigo,
   ] = await Promise.all([
     prisma.collectiveEvent.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.opportunity.findMany({ orderBy: { prazoFinal: "asc" } }),
@@ -105,6 +106,7 @@ export default async function AdminPage() {
     }),
     prisma.inscricaoPremio.findMany({ orderBy: { createdAt: "desc" }, omit: { pasta: true, token: true, nomesArquivos: true } }),
     prisma.leadEbook.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.conviteArtigo.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
   ]);
 
   return (
@@ -129,6 +131,7 @@ export default async function AdminPage() {
       pedidosKit={pedidosKit}
       inscricoesPremio={inscricoesPremio}
       leadsEbook={leadsEbook}
+      convitesArtigo={convitesArtigo}
       totpEnabled={admin.totpEnabled}
       premiumPlusPixKey={admin.premiumPlusPixKey}
       premiumPlusPixKeyType={admin.premiumPlusPixKeyType}

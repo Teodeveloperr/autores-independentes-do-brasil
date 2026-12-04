@@ -6,6 +6,7 @@ import PublicFooter from "@/components/PublicFooter";
 import { prisma } from "@/lib/db";
 import { renderArticleContent } from "@/lib/richText";
 import { urlPreviaBlog } from "@/lib/previaBlog";
+import { FRASE_COLABORADOR } from "@/lib/blogColaborador";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +20,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const artigo = await prisma.article.findUnique({ where: { id }, select: { titulo: true, resumo: true, capaUrl: true } });
-  if (!artigo) return { title: "Artigo não encontrado", robots: { index: false } };
+  const artigo = await prisma.article.findUnique({ where: { id }, select: { titulo: true, resumo: true, capaUrl: true, status: true } });
+  if (!artigo || artigo.status !== "publicado") return { title: "Artigo não encontrado", robots: { index: false } };
 
   // Prévia ao compartilhar o link (WhatsApp, Instagram, Facebook): a imagem de destaque do artigo,
   // ajustada a 1200x630 (ver ./previa/route.ts). O "openGraph" da página substitui o do layout por
@@ -54,7 +55,8 @@ export default async function ArtigoPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const artigo = await prisma.article.findUnique({ where: { id } });
 
-  if (!artigo) notFound();
+  // Artigo de colaborador ainda pendente de aprovação não é público.
+  if (!artigo || artigo.status !== "publicado") notFound();
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -82,6 +84,9 @@ export default async function ArtigoPage({ params }: { params: Promise<{ id: str
               <span>•</span>
               <span>{formatArticleDate(artigo.createdAt)}</span>
             </div>
+            {artigo.colaborador && (
+              <div style={{ fontSize: "12px", color: "#666", background: "#F6F6F6", borderRadius: "6px", padding: "8px 12px", marginBottom: "20px", lineHeight: 1.5 }}>{FRASE_COLABORADOR}</div>
+            )}
             <p style={{ fontSize: "15px", color: "#444", lineHeight: 1.6, marginBottom: "24px" }}>{artigo.resumo}</p>
             <div style={{ fontSize: "15px", color: "#262626", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{renderArticleContent(artigo.conteudo)}</div>
           </div>

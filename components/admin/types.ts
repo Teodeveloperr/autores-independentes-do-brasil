@@ -7,6 +7,7 @@ export type Opportunity = Prisma.OpportunityGetPayload<Record<string, never>>;
 export type CollectiveGalleryPhoto = Prisma.CollectiveGalleryPhotoGetPayload<Record<string, never>>;
 export type AuthorWithCount = Prisma.AuthorGetPayload<{ include: { _count: { select: { books: true } } } }>;
 export type Article = Prisma.ArticleGetPayload<Record<string, never>>;
+export type ConviteArtigoRow = Prisma.ConviteArtigoGetPayload<Record<string, never>>;
 export type TalkShowVideo = Prisma.TalkShowVideoGetPayload<Record<string, never>>;
 export type ReviewWithAuthor = Prisma.ReviewGetPayload<{ include: { author: { select: { nome: true } } } }>;
 export type OrderWithAuthor = Prisma.OrderGetPayload<{ include: { author: { select: { nome: true } } } }>;
