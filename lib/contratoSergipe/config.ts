@@ -107,7 +107,7 @@ export function descricaoPagamentoContrato(forma: FormaPagamentoContrato, parcel
 }
 
 // Agenda do lançamento: dias da Bienal, janela de funcionamento e blocos de 4h a partir das 9h (abertura da Bienal).
-// Há um lançamento por bloco. O fechamento (21h) é suposição: com 20h, o último bloco (17h) deixa de existir.
+// Há um lançamento por bloco. A Bienal fecha às 21h, então são 3 blocos por dia (9h, 13h e 17h).
 export const DIAS_BIENAL = ["2027-08-04", "2027-08-05", "2027-08-06", "2027-08-07", "2027-08-08"] as const;
 
 export const HORA_ABERTURA = 9;
