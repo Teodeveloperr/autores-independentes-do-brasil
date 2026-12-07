@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { adminLogout } from "@/app/admin/actions";
-import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow } from "./types";
+import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow } from "./types";
 import AdminPremioView from "./AdminPremioView";
 import AdminLeadsView from "./AdminLeadsView";
 import AdminAgendaView from "./AdminAgendaView";
@@ -18,6 +18,7 @@ import AdminAvaliacoesView from "./AdminAvaliacoesView";
 import AdminPedidosView from "./AdminPedidosView";
 import AdminReceitaView from "./AdminReceitaView";
 import AdminContratosView from "./AdminContratosView";
+import AdminContratosSergipeView from "./AdminContratosSergipeView";
 import AdminEbooksView from "./AdminEbooksView";
 import AdminImpressaoView from "./AdminImpressaoView";
 import AdminSegurancaView from "./AdminSegurancaView";
@@ -50,6 +51,7 @@ export default function AdminApp({
   assinaturaPagamentos,
   saldoAsaasCentavos,
   contratos,
+  contratosSergipe,
   assinaturaContratada,
   premiumPlusBienal,
   acessosEbook,
@@ -77,6 +79,7 @@ export default function AdminApp({
   assinaturaPagamentos: SubscriptionPaymentRow[];
   saldoAsaasCentavos: number | null;
   contratos: ContratoAdminRow[];
+  contratosSergipe: ContratoSergipeAdminRow[];
   assinaturaContratada: string | null;
   premiumPlusBienal: PremiumPlusBienalRow[];
   acessosEbook: AcessoEbookAdminRow[];
@@ -128,6 +131,7 @@ export default function AdminApp({
         <button onClick={() => setView("pedidos")} style={sidebarBtn(view === "pedidos")}>📋 Pedidos</button>
         <button onClick={() => setView("receita")} style={sidebarBtn(view === "receita")}>💰 Receita</button>
         <button onClick={() => setView("contratos")} style={sidebarBtn(view === "contratos")}>📑 Contratos</button>
+        <button onClick={() => setView("contratos-sergipe")} style={sidebarBtn(view === "contratos-sergipe")}>📑 Contratos Sergipe</button>
         <button onClick={() => setView("ebooks")} style={sidebarBtn(view === "ebooks")}>📖 E-books</button>
         <button onClick={() => setView("impressao")} style={sidebarBtn(view === "impressao")}>
           🖨️ Impressão e kits
@@ -268,6 +272,7 @@ export default function AdminApp({
               chaveParceiroConfigurada={Boolean(premiumPlusPixKey && premiumPlusPixKeyType)}
             />
           )}
+          {view === "contratos-sergipe" && <AdminContratosSergipeView contratos={contratosSergipe} />}
           {view === "contratos" && <AdminContratosView contratos={contratos} assinaturaContratada={assinaturaContratada} premiumPlusBienal={premiumPlusBienal} />}
           {view === "ebooks" && <AdminEbooksView acessos={acessosEbook} ebooks={ebooks} />}
           {view === "impressao" && <AdminImpressaoView pedidosImpressao={pedidosImpressao} pedidosKit={pedidosKit} />}

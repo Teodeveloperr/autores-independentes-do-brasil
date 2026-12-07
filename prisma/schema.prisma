@@ -620,6 +620,87 @@ model ContratoReserva {
   @@index([tipo, dia, horaInicio])
 }
 
+// Contrato de participação na 2ª Bienal do Livro de Sergipe 2027. Cópia separada do contrato do
+// Rio (ContratoBienal): mesmo fluxo (dados, código por e-mail, assinatura, pagamento na Asaas),
+// outros pacotes, sem desconto e com parcelamento em até 2x no cartão (Premium e Single).
+model ContratoSergipe {
+  id     String @id @default(cuid())
+  // Token aleatório do link público de acompanhamento (/contrato-bienal-sergipe/[token]).
+  token  String @unique
+  // Sequencial exibido como "SITE-001/BIENALSE"; só é atribuído na hora da assinatura.
+  numero Int?   @unique
+  // rascunho (dados preenchidos, ainda não assinou) | assinado (aguardando pagamento) | pago
+  status String @default("rascunho")
+
+  pacote         String // premium | single | lancamento
+  formaPagamento String // pix | cartao
+  // Parcelas no cartão (1 ou 2); no Pix é sempre 1.
+  parcelas       Int    @default(1)
+  valorCentavos  Int
+  textoVersao    String
+
+  tipoPessoa        String // fisica | juridica
+  nome              String
+  cpfCnpj           String
+  representanteNome String?
+  representanteCpf  String?
+  email             String
+  telefone          String
+  cep               String
+  endereco          String
+  cidade            String
+  uf                String
+  autorId           String?
+
+  codigoHash        String?
+  codigoExpiraEm    DateTime?
+  codigoTentativas  Int       @default(0)
+  emailVerificadoEm DateTime?
+
+  assinaturaPng       String?   @db.Text
+  assinadoEm          DateTime?
+  assinaturaIp        String?
+  assinaturaUserAgent String?
+  pdf                 Bytes?
+  pdfHash             String?
+
+  asaasCustomerId      String?
+  asaasPaymentId       String?   @unique
+  // Id do parcelamento na Asaas (só no cartão em 2x): as duas parcelas apontam para o mesmo contrato.
+  asaasInstallmentId   String?   @unique
+  asaasInvoiceUrl      String?
+  // Valor que realmente entrou, já sem a tarifa da Asaas (usado no resumo do admin).
+  valorLiquidoCentavos Int?
+  pagoEm               DateTime?
+  emailPagoEnviadoEm   DateTime?
+  enviosEmail          Int       @default(0)
+  // Pagou depois de o horário reservado ter sido liberado e ocupado por outra pessoa.
+  agendaConflito       Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+
+  reservas ContratoSergipeReserva[]
+
+  @@index([status])
+}
+
+// Período de 2h do lançamento (Single: 1 período; Lançamento: 2 períodos seguidos, 4h). "reservado"
+// segura o horário por pouco tempo (expiraEm) enquanto a pessoa assina e paga; "confirmado" vale
+// depois do pagamento. O pacote Premium não reserva horário.
+model ContratoSergipeReserva {
+  id         String          @id @default(cuid())
+  contratoId String
+  contrato   ContratoSergipe @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  dia        DateTime        @db.Date
+  horaInicio Int
+  status     String          @default("reservado") // reservado | confirmado
+  expiraEm   DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@unique([contratoId, dia, horaInicio])
+  @@index([dia, horaInicio])
+}
+
 // Horário de balcão (2h) que o plano Premium+ dá direito na Bienal do Livro Rio 2027. Sai do mesmo
 // estoque dos contratos (ver lib/contrato/agenda.ts). Um por autor; só vale enquanto o autor
 // continua Premium+ (a agenda ignora e o cron apaga a reserva de quem deixou o plano).

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { verificarWebhookAsaas, buscarCobranca } from "@/lib/asaas";
 import { sendOrderConfirmationEmail, sendNewSaleEmail, sendNovaCobrancaAssinaturaEmail, sendWelcomeEmail } from "@/lib/email";
 import { marcarContratoPago } from "@/lib/contrato/servico";
+import { marcarContratoPago as marcarContratoSergipePago } from "@/lib/contratoSergipe/servico";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
 import { ehEbook } from "@/lib/ebook";
@@ -209,6 +210,10 @@ export async function POST(request: NextRequest) {
     if (await prisma.contratoBienal.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    // Idem para o contrato da Bienal de Sergipe.
+    if (await prisma.contratoSergipe.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
     // Mesma proteção para kits da Bienal (checkout /checkout/kit): o customer da Asaas é o do CPF
     // de quem comprou, que pode ser um autor com Pix Automático.
     if (await prisma.pedidoKit.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
@@ -322,6 +327,17 @@ export async function POST(request: NextRequest) {
   const contratoBienal = await prisma.contratoBienal.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
   if (contratoBienal) {
     await marcarContratoPago(contratoBienal.id, cobranca.netValueCentavos);
+    return NextResponse.json({ received: true }, { status: 200 });
+  }
+
+  // Contrato da Bienal de Sergipe (/contrato-bienal-sergipe): pela cobrança ou, no cartão em 2x, pelo id do
+  // parcelamento (as duas parcelas apontam para o mesmo contrato; só a primeira marca como pago).
+  const contratoSergipe = await prisma.contratoSergipe.findFirst({
+    where: { OR: [{ asaasPaymentId: cobranca.id }, ...(cobranca.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] },
+    select: { id: true },
+  });
+  if (contratoSergipe) {
+    await marcarContratoSergipePago(contratoSergipe.id, cobranca.netValueCentavos);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

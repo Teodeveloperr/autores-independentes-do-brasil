@@ -36,6 +36,7 @@ export default async function AdminPage() {
     visitaHoje,
     visitasMesAgg,
     contratos,
+    contratosSergipe,
     contratoConfig,
     premiumPlusBienal,
     acessosEbook,
@@ -69,6 +70,11 @@ export default async function AdminPage() {
     prisma.siteVisit.aggregate({ _sum: { contagem: true }, where: { data: { gte: new Date(inicioMesISO) } } }),
     // Sem o PDF e a assinatura (pesados e sensíveis): o PDF abre por uma rota própria só do admin.
     prisma.contratoBienal.findMany({
+      orderBy: { createdAt: "desc" },
+      omit: { pdf: true, assinaturaPng: true, codigoHash: true, assinaturaUserAgent: true },
+      include: { reservas: true },
+    }),
+    prisma.contratoSergipe.findMany({
       orderBy: { createdAt: "desc" },
       omit: { pdf: true, assinaturaPng: true, codigoHash: true, assinaturaUserAgent: true },
       include: { reservas: true },
@@ -123,6 +129,7 @@ export default async function AdminPage() {
       assinaturaPagamentos={assinaturaPagamentos}
       saldoAsaasCentavos={saldoAsaasCentavos}
       contratos={contratos}
+      contratosSergipe={contratosSergipe}
       assinaturaContratada={contratoConfig?.assinaturaContratadaPng ?? null}
       premiumPlusBienal={premiumPlusBienal}
       acessosEbook={acessosEbook}

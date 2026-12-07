@@ -707,15 +707,17 @@ export async function reconciliarReceita(
   // recebido (liquidado) ~32 dias depois da venda. Por isso a comparação não pode filtrar os
   // nossos registros pelo mês de criação: uma venda de setembro liquidada em outubro estaria
   // gravada, mas fora desse filtro, e apareceria como "sem registro". Compara com tudo.
-  const [pagamentosAssinatura, pedidos, contratos] = await Promise.all([
+  const [pagamentosAssinatura, pedidos, contratos, contratosSergipe] = await Promise.all([
     prisma.subscriptionPayment.findMany({ select: { asaasPaymentId: true } }),
     prisma.order.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
     prisma.contratoBienal.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
+    prisma.contratoSergipe.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
   ]);
   const idsConhecidos = new Set([
     ...pagamentosAssinatura.map((r) => r.asaasPaymentId),
     ...pedidos.map((r) => r.asaasPaymentId as string),
     ...contratos.map((r) => r.asaasPaymentId as string),
+    ...contratosSergipe.map((r) => r.asaasPaymentId as string),
   ]);
 
   // Cobrança sem "subscription" não é necessariamente venda de livro — Pix Automático não
@@ -757,12 +759,13 @@ export async function registrarCobrancaFaltante(paymentId: string): Promise<{ er
     return { error: `A cobrança está com status ${cobranca.status}, ainda não paga.` };
   }
 
-  const [jaAssinatura, jaPedido, jaContrato] = await Promise.all([
+  const [jaAssinatura, jaPedido, jaContrato, jaContratoSergipe] = await Promise.all([
     prisma.subscriptionPayment.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.order.findFirst({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.contratoBienal.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
+    prisma.contratoSergipe.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
   ]);
-  if (jaAssinatura || jaPedido || jaContrato) return { error: "Essa cobrança já está registrada." };
+  if (jaAssinatura || jaPedido || jaContrato || jaContratoSergipe) return { error: "Essa cobrança já está registrada." };
 
   const selecao = { id: true, plano: true, planoPendente: true } as const;
   let candidatos: { id: string; plano: string; planoPendente: string | null }[] = [];

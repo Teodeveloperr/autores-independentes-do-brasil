@@ -365,7 +365,10 @@ async function enviarEOuFalhar(args: Parameters<typeof resend.emails.send>[0]) {
   if (error) throw new Error(`Resend: ${error.message}`);
 }
 
-export async function sendContratoCodigoEmail(to: string, nome: string, codigo: string) {
+// Evento citado nos e-mails do contrato quando quem chama não informa o nome (contrato do Rio).
+const EVENTO_CONTRATO_PADRAO = "Bienal do Livro Rio 2027";
+
+export async function sendContratoCodigoEmail(to: string, nome: string, codigo: string, eventoNome: string = EVENTO_CONTRATO_PADRAO) {
   await enviarEOuFalhar({
     from: EMAIL_FROM,
     to,
@@ -374,7 +377,7 @@ export async function sendContratoCodigoEmail(to: string, nome: string, codigo: 
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
         <h1 style="color: #002776; font-size: 22px;">Confirme seu e-mail</h1>
         <p style="font-size: 15px; line-height: 1.6;">
-          Olá, ${escaparHtml(nome)}. Use o código abaixo para continuar a contratação da participação na Bienal do Livro Rio 2027.
+          Olá, ${escaparHtml(nome)}. Use o código abaixo para continuar a contratação da participação na ${escaparHtml(eventoNome)}.
           Ele vale por 15 minutos.
         </p>
         <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #002776; margin: 24px 0;">${codigo}</p>
@@ -387,6 +390,8 @@ export async function sendContratoCodigoEmail(to: string, nome: string, codigo: 
 }
 
 export type ContratoEmailInfo = {
+  /** Nome do evento nos textos dos e-mails; sem ele vale o da Bienal do Rio. */
+  eventoNome?: string;
   numeroTexto: string;
   nome: string;
   email: string;
@@ -422,7 +427,7 @@ export async function sendContratoAguardandoPagamentoEmail(to: string, info: Con
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
         <h1 style="color: #002776; font-size: 22px;">Contrato assinado</h1>
         <p style="font-size: 15px; line-height: 1.6;">
-          Olá, ${escaparHtml(info.nome)}. Você assinou o contrato <b>${escaparHtml(info.numeroTexto)}</b> da Bienal do Livro Rio 2027,
+          Olá, ${escaparHtml(info.nome)}. Você assinou o contrato <b>${escaparHtml(info.numeroTexto)}</b> da ${escaparHtml(info.eventoNome ?? EVENTO_CONTRATO_PADRAO)},
           pacote ${escaparHtml(info.pacoteNome)}, no valor de ${brl(info.valorCentavos)} (${escaparHtml(info.formaPagamentoRotulo)}).
           Falta só o pagamento para garantir a sua participação e os horários escolhidos, que ficam reservados por 24 horas.
         </p>
@@ -456,7 +461,7 @@ export async function sendContratoPagoEmail(
     to,
     subject: opcoes.paraContratada
       ? `Contrato ${info.numeroTexto} pago`
-      : `Seu contrato ${info.numeroTexto} da Bienal do Livro Rio 2027`,
+      : `Seu contrato ${info.numeroTexto} da ${info.eventoNome ?? EVENTO_CONTRATO_PADRAO}`,
     attachments: [{ filename: `Contrato ${info.numeroTexto.replace("/", "-")}.pdf`, content: opcoes.pdf }],
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">

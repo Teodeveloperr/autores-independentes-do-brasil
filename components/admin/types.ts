@@ -1,6 +1,6 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
-export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
+export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
 
 export type CollectiveEvent = Prisma.CollectiveEventGetPayload<Record<string, never>>;
 export type Opportunity = Prisma.OpportunityGetPayload<Record<string, never>>;
@@ -14,6 +14,10 @@ export type OrderWithAuthor = Prisma.OrderGetPayload<{ include: { author: { sele
 export type OrderComReceita = Prisma.OrderGetPayload<{ include: { author: { select: { plano: true } } } }>;
 export type SubscriptionPaymentRow = Prisma.SubscriptionPaymentGetPayload<{ include: { author: { select: { nome: true } } } }>;
 export type ContratoAdminRow = Prisma.ContratoBienalGetPayload<{
+  omit: { pdf: true; assinaturaPng: true; codigoHash: true; assinaturaUserAgent: true };
+  include: { reservas: true };
+}>;
+export type ContratoSergipeAdminRow = Prisma.ContratoSergipeGetPayload<{
   omit: { pdf: true; assinaturaPng: true; codigoHash: true; assinaturaUserAgent: true };
   include: { reservas: true };
 }>;
