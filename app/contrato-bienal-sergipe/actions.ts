@@ -149,7 +149,7 @@ export async function iniciarContrato(formData: FormData): Promise<IniciarContra
   // O desconto de assinante só vale com a pessoa logada; o preço nunca vem do navegador.
   const author = await getCurrentAuthor();
   const planoAssinante = author?.plano ?? null;
-  const preco = calcularPrecoContrato(pacote, planoAssinante);
+  const preco = calcularPrecoContrato(pacote, planoAssinante, parcelas);
   const token = crypto.randomBytes(24).toString("base64url");
   const codigo = gerarCodigo();
 

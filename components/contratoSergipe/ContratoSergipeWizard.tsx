@@ -100,7 +100,7 @@ export default function ContratoSergipeWizard({
   const [assinaturaPng, setAssinaturaPng] = useState<string | null>(null);
 
   const direitos = PACOTES[pacote];
-  const preco = calcularPrecoContrato(pacote, planoAutor);
+  const preco = calcularPrecoContrato(pacote, planoAutor, parcelas);
   const temHorario = direitos.periodosLancamento > 0;
   // O Premium não escolhe horário: o passo "Horário" some da barra e do caminho.
   const passosVisiveis = temHorario ? PASSOS : PASSOS.filter((p) => p !== "Horário");
@@ -109,7 +109,7 @@ export default function ContratoSergipeWizard({
   const opcoesPagamento: { chave: string; forma: FormaPagamentoContrato; parcelas: number; rotulo: string }[] = [
     { chave: "pix", forma: "pix", parcelas: 1, rotulo: "Pix" },
     { chave: "cartao-1", forma: "cartao", parcelas: 1, rotulo: "Cartão de crédito à vista" },
-    ...(direitos.parcelasMax > 1 ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(preco.valorCentavos / 2))}` }] : []),
+    ...(direitos.parcelasMax > 1 ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(calcularPrecoContrato(pacote, planoAutor, 2).valorCentavos / 2))}` }] : []),
   ];
 
   function atualizar<K extends keyof typeof dados>(campo: K, valor: (typeof dados)[K]) {
@@ -354,9 +354,12 @@ export default function ContratoSergipeWizard({
                 Em {parcelas}x de {brlMilhar(Math.round(preco.valorCentavos / parcelas))} no cartão de crédito.
               </div>
             )}
+            {planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor] > 0 && parcelas > 1 && (
+              <div style={{ fontSize: "12px", color: "#666" }}>O desconto do seu plano vale só no Pix e no cartão à vista; no cartão em 2x o valor é o de tabela.</div>
+            )}
             {!planoAutor && (
               <div style={{ fontSize: "12px", color: "#666", marginTop: "6px" }}>
-                Assinantes dos planos Premium e Premium+ têm desconto ({DESCONTO_PLANO_PERCENTUAL["Autor Premium"]}% e {DESCONTO_PLANO_PERCENTUAL["Autor Premium+"]}%), no Pix e no cartão.{" "}
+                Assinantes dos planos Premium e Premium+ têm desconto ({DESCONTO_PLANO_PERCENTUAL["Autor Premium"]}% e {DESCONTO_PLANO_PERCENTUAL["Autor Premium+"]}%) no Pix e no cartão à vista.{" "}
                 <Link href="/login" style={{ color: "#002776", fontWeight: 600 }}>
                   Entre na sua conta
                 </Link>{" "}

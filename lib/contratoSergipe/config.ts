@@ -106,7 +106,8 @@ export function parcelasValidas(pacote: PacoteContrato, forma: FormaPagamentoCon
   return parcelas <= PACOTES[pacote].parcelasMax;
 }
 
-// Desconto por plano de assinatura (vale no Pix e no cartão, à vista ou parcelado). Só com a pessoa logada.
+// Desconto por plano de assinatura (Premium 10%, Premium+ 20%). Só com a pessoa logada e só no Pix ou no cartão à vista;
+// no cartão em 2x vale o valor de tabela.
 export const DESCONTO_PLANO_PERCENTUAL: Record<string, number> = {
   "Autor Premium": 10,
   "Autor Premium+": 20,
@@ -119,9 +120,9 @@ export type PrecoContrato = {
 };
 
 /** O valor vem sempre do servidor: o que chega do navegador nunca é usado. */
-export function calcularPrecoContrato(pacote: PacoteContrato, planoAutor: string | null | undefined): PrecoContrato {
+export function calcularPrecoContrato(pacote: PacoteContrato, planoAutor: string | null | undefined, parcelas = 1): PrecoContrato {
   const tabelaCentavos = PACOTES[pacote].valorCentavos;
-  const descontoPercentual = (planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor]) || 0;
+  const descontoPercentual = parcelas > 1 ? 0 : (planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor]) || 0;
   const valorCentavos = Math.round(tabelaCentavos * (1 - descontoPercentual / 100));
   return { tabelaCentavos, descontoPercentual, valorCentavos };
 }

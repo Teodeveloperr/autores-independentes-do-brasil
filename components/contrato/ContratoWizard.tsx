@@ -12,7 +12,6 @@ import {
   type DisponibilidadeAgenda,
 } from "@/app/contrato-bienal/actions";
 import {
-  DESCONTO_PIX_PERCENTUAL,
   DESCONTO_PLANO_PERCENTUAL,
   ESTADOS_BR,
   FRASE_ACEITE,
@@ -100,14 +99,14 @@ export default function ContratoWizard({
   const [aceitou, setAceitou] = useState(false);
   const [assinaturaPng, setAssinaturaPng] = useState<string | null>(null);
 
-  const preco = calcularPrecoContrato(pacote, forma, planoAutor);
+  const preco = calcularPrecoContrato(pacote, forma, planoAutor, parcelas);
   const descontoPlano = (planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor]) || 0;
   const direitos = PACOTES[pacote];
   const opcoesPagamento: { chave: string; forma: FormaPagamentoContrato; parcelas: number; rotulo: string }[] = [
-    { chave: "pix", forma: "pix", parcelas: 1, rotulo: `Pix (${DESCONTO_PIX_PERCENTUAL}% de desconto)` },
+    { chave: "pix", forma: "pix", parcelas: 1, rotulo: "Pix" },
     { chave: "cartao-1", forma: "cartao", parcelas: 1, rotulo: "Cartão de crédito à vista" },
     ...(direitos.parcelasMax > 1
-      ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(calcularPrecoContrato(pacote, "cartao", planoAutor).valorCentavos / 2))}` }]
+      ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(calcularPrecoContrato(pacote, "cartao", planoAutor, 2).valorCentavos / 2))}` }]
       : []),
   ];
   const horariosCompletos = horarios.filter((h) => h.tipo === "balcao").length === direitos.balcao && horarios.filter((h) => h.tipo === "auditorio").length === direitos.auditorio;
@@ -323,7 +322,7 @@ export default function ContratoWizard({
             {preco.descontoPercentual > 0 && (
               <div style={{ color: "#0a6130" }}>
                 Desconto de {preco.descontoPercentual}%
-                {descontoPlano > 0 ? ` (${descontoPlano}% do seu plano${forma === "pix" ? ` + ${DESCONTO_PIX_PERCENTUAL}% do Pix` : ""})` : ""}
+                {descontoPlano > 0 ? ` (do seu plano)` : ""}
               </div>
             )}
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#002776" }}>Total: {brlMilhar(preco.valorCentavos)}</div>
@@ -332,9 +331,12 @@ export default function ContratoWizard({
                 Em {parcelas}x de {brlMilhar(Math.round(preco.valorCentavos / parcelas))} no cartão de crédito.
               </div>
             )}
+            {planoAutor && descontoPlano > 0 && parcelas > 1 && (
+              <div style={{ fontSize: "12px", color: "#666" }}>O desconto do seu plano vale só no Pix e no cartão à vista; no cartão em 2x o valor é o de tabela.</div>
+            )}
             {!planoAutor && (
               <div style={{ fontSize: "12px", color: "#666", marginTop: "6px" }}>
-                Assinantes dos planos Premium e Premium+ têm desconto adicional.{" "}
+                Assinantes dos planos Premium (10%) e Premium+ (20%) têm desconto no Pix e no cartão à vista.{" "}
                 <Link href="/login" style={{ color: "#002776", fontWeight: 600 }}>
                   Entre na sua conta
                 </Link>{" "}

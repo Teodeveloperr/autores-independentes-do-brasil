@@ -199,8 +199,8 @@ aleatório (`ConviteArtigo.token`). Capas ficam em `blog-colaboradores/` do arma
 
 ## Contrato da Bienal do Rio: cartão em 2x
 
-O Single e o Standard do contrato do Rio aceitam cartão em até 2x (o Lançamento continua só Pix ou cartão à vista). O valor total é o mesmo do cartão à vista
-(tabela menos o desconto do plano de assinante; o Pix continua com os 10% a mais). Regra em `PACOTES[...].parcelasMax` (`lib/contrato/config.ts`); a cobrança é
+O Single e o Standard do contrato do Rio aceitam cartão em até 2x (o Lançamento continua só Pix ou cartão à vista). Só existem dois descontos, os do plano de assinante logado
+(Premium 10%, Premium+ 20%), e só no Pix ou no cartão à vista; no 2x vale o valor de tabela e não há mais desconto de Pix para quem não é assinante. Regra em `PACOTES[...].parcelasMax` (`lib/contrato/config.ts`); a cobrança é
 a parcelada da Asaas (a mesma dos kits) e o webhook marca como pago na primeira parcela pelo id do parcelamento (`ContratoBienal.asaasInstallmentId`).
 
 ## Contrato da 2ª Bienal do Livro de Sergipe 2027 (`/contrato-bienal-sergipe`)
@@ -209,7 +209,7 @@ Cópia separada do contrato do Rio (código em `lib/contratoSergipe/`, `componen
 `ContratoSergipe` e `ContratoSergipeReserva`). Mesmo fluxo: dados, código por e-mail, assinatura, pagamento na Asaas.
 
 - **Pacotes** (em `lib/contratoSergipe/config.ts`): Premium R$ 2.000 (Pix ou cartão até 2x, sem horário), Single R$ 900 (Pix ou cartão até 2x,
-  1 lançamento) e Lançamento R$ 400 (Pix ou cartão à vista, 1 lançamento). Sem desconto de Pix; assinantes Premium (10%) e Premium+ (20%) logados têm desconto no Pix e no cartão (`DESCONTO_PLANO_PERCENTUAL` em `lib/contratoSergipe/config.ts`). Dias: 04 a 08/08/2027. Lançamentos em blocos
+  1 lançamento) e Lançamento R$ 400 (Pix ou cartão à vista, 1 lançamento). Sem desconto de Pix; assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista, nunca no 2x (`DESCONTO_PLANO_PERCENTUAL` em `lib/contratoSergipe/config.ts`). Dias: 04 a 08/08/2027. Lançamentos em blocos
   de 4h a partir das 9h (abertura da Bienal), um por bloco: 9h, 13h e 17h (a Bienal fecha às 21h; se mudar, ajuste `HORA_FECHAMENTO`).
 - **Abertura ao público:** só com a variável `CONTRATO_SERGIPE_ABERTO=true`. Fechado, a página mostra "indisponível" e a aba do menu some. O texto
   (`lib/contratoSergipe/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão do advogado antes de abrir. Mudou o texto, mude `TEXTO_VERSAO`.
