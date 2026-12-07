@@ -6,7 +6,7 @@ import ContratoAcompanhamento from "@/components/contrato/ContratoAcompanhamento
 import { prisma } from "@/lib/db";
 import { horariosDasReservas } from "@/lib/contrato/agenda";
 import { LINK_GRUPO_WHATSAPP_BIENAL, PACOTES, WHATSAPP_NEGOCIADO_EXIBIDO, WHATSAPP_NEGOCIADO_URL, formatarNumeroContrato, rotuloHorario, type PacoteContrato } from "@/lib/contrato/config";
-import { ROTULO_FORMA_PAGAMENTO, garantirEmailsDoContratoPago, sincronizarPagamentoContrato } from "@/lib/contrato/servico";
+import { garantirEmailsDoContratoPago, rotuloFormaPagamento, sincronizarPagamentoContrato } from "@/lib/contrato/servico";
 import { brlMilhar } from "@/lib/contrato/texto";
 
 export const dynamic = "force-dynamic";
@@ -90,7 +90,7 @@ export default async function ContratoAcompanhamentoPage({ params }: { params: P
       <div style={{ background: "#F6F6F6", borderRadius: "8px", padding: "16px 18px", fontSize: "14px", lineHeight: 1.9 }}>
         <div><strong>Contrato:</strong> {numeroTexto}</div>
         <div><strong>Pacote:</strong> {pacoteNome}</div>
-        <div><strong>Pagamento:</strong> {ROTULO_FORMA_PAGAMENTO[contrato.formaPagamento as keyof typeof ROTULO_FORMA_PAGAMENTO]}, {brlMilhar(contrato.valorCentavos)}</div>
+        <div><strong>Pagamento:</strong> {rotuloFormaPagamento(contrato.formaPagamento, contrato.parcelas)}, {brlMilhar(contrato.valorCentavos)}</div>
       </div>
 
       {agenda.length > 0 && (

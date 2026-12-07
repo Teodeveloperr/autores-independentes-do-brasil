@@ -29,6 +29,8 @@ export type DadosContratoTexto = DadosContratante & {
   numero: number | null;
   pacote: PacoteContrato;
   formaPagamento: FormaPagamentoContrato;
+  /** Parcelas no cartão (1 = à vista). Opcional: contratos antigos não têm. */
+  parcelas?: number;
   descontoPercentual: number;
   valorCentavos: number;
 };
@@ -86,14 +88,17 @@ function qualificarContratante(d: DadosContratante): string {
   return `${d.nome}, inscrito(a) no CPF sob nº ${formatarCpf(d.cpfCnpj)}, residente e domiciliado(a) em ${endereco}, ${contato}.`;
 }
 
-function descricaoPagamento(forma: FormaPagamentoContrato, descontoPercentual: number): string {
-  const base = forma === "pix" ? "PIX À VISTA" : "CARTÃO DE CRÉDITO À VISTA";
+function descricaoPagamento(forma: FormaPagamentoContrato, descontoPercentual: number, parcelas = 1): string {
+  const base = forma === "pix" ? "PIX À VISTA" : parcelas > 1 ? `CARTÃO DE CRÉDITO EM ${parcelas}X` : "CARTÃO DE CRÉDITO À VISTA";
   return descontoPercentual > 0 ? `${base} (${descontoPercentual}% DESCONTO)` : base;
 }
 
 export function montarContrato(d: DadosContratoTexto): ContratoMontado {
   const valor = brlMilhar(d.valorCentavos);
   const numeroTexto = d.numero ? formatarNumeroContrato(d.numero) : "SITE-___/BIENALRJ";
+
+  const parcelas = d.formaPagamento === "cartao" ? (d.parcelas ?? 1) : 1;
+  const parcelaTexto = parcelas > 1 ? ` (${parcelas} parcelas de ${brlMilhar(Math.round(d.valorCentavos / parcelas))})` : "";
 
   const linhasPacotes = PACOTES_TEXTO.map(
     (p) => `[${p.chave === d.pacote ? "X" : " "}] ${p.rotulo} — ${brlMilhar(p.valorCentavos)}`
@@ -114,8 +119,8 @@ export function montarContrato(d: DadosContratoTexto): ContratoMontado {
         "2.1. O CONTRATANTE declara que escolheu o seguinte pacote:",
         ...linhasPacotes,
         "PAGAMENTO:",
-        descricaoPagamento(d.formaPagamento, d.descontoPercentual),
-        `VALOR: ${valor}`,
+        descricaoPagamento(d.formaPagamento, d.descontoPercentual, d.parcelas),
+        `VALOR: ${valor}${parcelaTexto}`,
         "2.2. O valor indicado corresponde exclusivamente ao investimento de participação no pacote escolhido.",
         "2.3. A eventual taxa administrativa incidente sobre a comercialização dos livros, prevista neste contrato para determinados pacotes, não integra o valor de participação e será calculada separadamente sobre as vendas efetivamente realizadas.",
       ],

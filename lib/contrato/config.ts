@@ -49,6 +49,8 @@ export type DireitosPacote = {
   // Quantos períodos de balcão (2h) e de auditório (1h) o contratante escolhe.
   balcao: number;
   auditorio: number;
+  /** Máximo de parcelas no cartão (Pix é sempre à vista). */
+  parcelasMax: number;
   resumo: string;
 };
 
@@ -58,6 +60,7 @@ export const PACOTES: Record<PacoteContrato, DireitosPacote> = {
     tabelaCentavos: 60000,
     balcao: 1,
     auditorio: 0,
+    parcelasMax: 1,
     resumo: "2 horas de atividade no balcão do estande (lançamento, autógrafos e vendas).",
   },
   single: {
@@ -65,6 +68,7 @@ export const PACOTES: Record<PacoteContrato, DireitosPacote> = {
     tabelaCentavos: 160000,
     balcao: 2,
     auditorio: 0,
+    parcelasMax: 2,
     resumo: "2 períodos de 2 horas no balcão, no mesmo dia ou em dias diferentes.",
   },
   standard: {
@@ -72,6 +76,7 @@ export const PACOTES: Record<PacoteContrato, DireitosPacote> = {
     tabelaCentavos: 350000,
     balcao: 3,
     auditorio: 1,
+    parcelasMax: 2,
     resumo: "3 períodos de 2 horas no balcão e 1 hora no auditório.",
   },
 };
@@ -84,6 +89,13 @@ export type FormaPagamentoContrato = "pix" | "cartao";
 
 export function formaPagamentoValida(valor: string): valor is FormaPagamentoContrato {
   return valor === "pix" || valor === "cartao";
+}
+
+/** Parcelas aceitas para o pacote e a forma de pagamento: Pix é sempre à vista; cartão até parcelasMax do pacote. */
+export function parcelasValidas(pacote: PacoteContrato, forma: FormaPagamentoContrato, parcelas: number): boolean {
+  if (!Number.isInteger(parcelas) || parcelas < 1) return false;
+  if (forma === "pix") return parcelas === 1;
+  return parcelas <= PACOTES[pacote].parcelasMax;
 }
 
 export const DESCONTO_PIX_PERCENTUAL = 10;

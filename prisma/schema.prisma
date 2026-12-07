@@ -551,6 +551,8 @@ model ContratoBienal {
 
   pacote              String // lancamento | single | standard
   formaPagamento      String // pix | cartao
+  // Parcelas no cartão (1 ou 2, só Single e Standard); no Pix é sempre 1.
+  parcelas            Int    @default(1)
   valorTabelaCentavos Int
   // Soma do desconto do plano de assinatura (Premium 10, Premium+ 20) e do Pix (10).
   descontoPercentual  Int
@@ -586,6 +588,8 @@ model ContratoBienal {
 
   asaasCustomerId      String?
   asaasPaymentId       String?   @unique
+  // Id do parcelamento na Asaas (só no cartão em 2x): as duas parcelas apontam para o mesmo contrato.
+  asaasInstallmentId   String?   @unique
   asaasInvoiceUrl      String?
   // Valor que realmente entrou, já sem a tarifa da Asaas (usado no resumo do admin).
   valorLiquidoCentavos Int?

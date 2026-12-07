@@ -197,6 +197,12 @@ Quem não é do admin pode escrever um artigo no blog **sem conta**, por um link
 O convite é cancelado na hora em **Cancelar** (lista de convites); links vencidos ou já usados mostram "Este convite não vale mais". O código é
 aleatório (`ConviteArtigo.token`). Capas ficam em `blog-colaboradores/` do armazenamento público e **não são apagadas** se o artigo for recusado.
 
+## Contrato da Bienal do Rio: cartão em 2x
+
+O Single e o Standard do contrato do Rio aceitam cartão em até 2x (o Lançamento continua só Pix ou cartão à vista). O valor total é o mesmo do cartão à vista
+(tabela menos o desconto do plano de assinante; o Pix continua com os 10% a mais). Regra em `PACOTES[...].parcelasMax` (`lib/contrato/config.ts`); a cobrança é
+a parcelada da Asaas (a mesma dos kits) e o webhook marca como pago na primeira parcela pelo id do parcelamento (`ContratoBienal.asaasInstallmentId`).
+
 ## Contrato da 2ª Bienal do Livro de Sergipe 2027 (`/contrato-bienal-sergipe`)
 
 Cópia separada do contrato do Rio (código em `lib/contratoSergipe/`, `components/contratoSergipe/`, `app/contrato-bienal-sergipe/`; tabelas

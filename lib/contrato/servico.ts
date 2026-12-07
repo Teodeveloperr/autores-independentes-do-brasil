@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { buscarCobranca, cancelarCobranca, criarCobrancaContrato, criarOuBuscarCliente } from "@/lib/asaas";
+import { buscarCobranca, cancelarCobranca, criarCobrancaContrato, criarCobrancaParcelada, criarOuBuscarCliente } from "@/lib/asaas";
 import { sendContratoPagoEmail, type ContratoEmailInfo } from "@/lib/email";
 import { confirmarReservas, horariosDasReservas } from "./agenda";
 import { gerarPdfContrato } from "./pdf";
@@ -11,19 +11,18 @@ import {
   type FormaPagamentoContrato,
   type PacoteContrato,
 } from "./config";
+import { rotuloFormaPagamento } from "./formas";
 import type { DadosContratoTexto } from "./texto";
 import type { ContratoBienal } from "@/app/generated/prisma/client";
 
-export const ROTULO_FORMA_PAGAMENTO: Record<FormaPagamentoContrato, string> = {
-  pix: "Pix à vista",
-  cartao: "Cartão de crédito à vista",
-};
+export { rotuloFormaPagamento } from "./formas";
 
 export function dadosTextoDoContrato(c: ContratoBienal): DadosContratoTexto {
   return {
     numero: c.numero,
     pacote: c.pacote as PacoteContrato,
     formaPagamento: c.formaPagamento as FormaPagamentoContrato,
+    parcelas: c.parcelas,
     descontoPercentual: c.descontoPercentual,
     valorCentavos: c.valorCentavos,
     tipoPessoa: c.tipoPessoa === "juridica" ? "juridica" : "fisica",
@@ -46,7 +45,7 @@ export function infoEmailDoContrato(c: ContratoBienal): ContratoEmailInfo {
     nome: c.nome,
     email: c.email,
     pacoteNome: PACOTES[c.pacote as PacoteContrato]?.nome ?? c.pacote,
-    formaPagamentoRotulo: ROTULO_FORMA_PAGAMENTO[c.formaPagamento as FormaPagamentoContrato] ?? c.formaPagamento,
+    formaPagamentoRotulo: rotuloFormaPagamento(c.formaPagamento, c.parcelas),
     valorCentavos: c.valorCentavos,
   };
 }
@@ -138,23 +137,37 @@ export async function criarPagamentoDoContrato(contrato: ContratoBienal): Promis
     (await criarOuBuscarCliente({ nome: contrato.nome, cpf: contrato.cpfCnpj, email: contrato.email }));
   if (!customerId) return null;
 
-  const base = {
-    customerId,
-    valueCentavos: contrato.valorCentavos,
-    billingType: contrato.formaPagamento === "pix" ? ("PIX" as const) : ("CREDIT_CARD" as const),
-    description: `Contrato ${contrato.numero ? formatarNumeroContrato(contrato.numero) : ""} - Bienal do Livro Rio 2027 (${PACOTES[contrato.pacote as PacoteContrato]?.nome ?? contrato.pacote})`,
-    externalReference: `contrato-bienal:${contrato.id}`,
-  };
-  let cobranca = await criarCobrancaContrato({ ...base, successUrl: urlDoContrato(contrato.token) });
-  if (!cobranca) {
-    console.error(`[contrato] Cobrança do contrato ${contrato.id} falhou com o endereço de retorno; tentando sem ele.`);
-    cobranca = await criarCobrancaContrato({ ...base, successUrl: "" });
+  const descricao = `Contrato ${contrato.numero ? formatarNumeroContrato(contrato.numero) : ""} - Bienal do Livro Rio 2027 (${PACOTES[contrato.pacote as PacoteContrato]?.nome ?? contrato.pacote})`;
+  const externalReference = `contrato-bienal:${contrato.id}`;
+  const successUrl = urlDoContrato(contrato.token);
+
+  let cobranca: { id: string; invoiceUrl: string; installment?: string } | null;
+  if (contrato.formaPagamento === "cartao" && contrato.parcelas > 1) {
+    const parcelado = { customerId, description: descricao, externalReference, totalValueCentavos: contrato.valorCentavos, installmentCount: contrato.parcelas };
+    cobranca = await criarCobrancaParcelada({ ...parcelado, successUrl });
+    if (!cobranca) {
+      console.error(`[contrato] Cobrança parcelada do contrato ${contrato.id} falhou com o endereço de retorno; tentando sem ele.`);
+      cobranca = await criarCobrancaParcelada(parcelado);
+    }
+  } else {
+    const base = {
+      customerId,
+      valueCentavos: contrato.valorCentavos,
+      billingType: contrato.formaPagamento === "pix" ? ("PIX" as const) : ("CREDIT_CARD" as const),
+      description: descricao,
+      externalReference,
+    };
+    cobranca = await criarCobrancaContrato({ ...base, successUrl });
+    if (!cobranca) {
+      console.error(`[contrato] Cobrança do contrato ${contrato.id} falhou com o endereço de retorno; tentando sem ele.`);
+      cobranca = await criarCobrancaContrato({ ...base, successUrl: "" });
+    }
   }
   if (!cobranca) return null;
 
   await prisma.contratoBienal.update({
     where: { id: contrato.id },
-    data: { asaasCustomerId: customerId, asaasPaymentId: cobranca.id, asaasInvoiceUrl: cobranca.invoiceUrl },
+    data: { asaasCustomerId: customerId, asaasPaymentId: cobranca.id, asaasInstallmentId: cobranca.installment ?? null, asaasInvoiceUrl: cobranca.invoiceUrl },
   });
   return cobranca.invoiceUrl;
 }
@@ -163,9 +176,9 @@ export async function criarPagamentoDoContrato(contrato: ContratoBienal): Promis
 export async function recriarPagamentoDoContrato(contrato: ContratoBienal): Promise<string | null> {
   if (contrato.asaasPaymentId) {
     await cancelarCobranca(contrato.asaasPaymentId);
-    await prisma.contratoBienal.update({ where: { id: contrato.id }, data: { asaasPaymentId: null, asaasInvoiceUrl: null } });
+    await prisma.contratoBienal.update({ where: { id: contrato.id }, data: { asaasPaymentId: null, asaasInstallmentId: null, asaasInvoiceUrl: null } });
   }
-  return criarPagamentoDoContrato({ ...contrato, asaasPaymentId: null, asaasInvoiceUrl: null });
+  return criarPagamentoDoContrato({ ...contrato, asaasPaymentId: null, asaasInstallmentId: null, asaasInvoiceUrl: null });
 }
 
 const LOCK_NUMERO = 7305002;

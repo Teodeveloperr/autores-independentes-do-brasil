@@ -324,7 +324,10 @@ export async function POST(request: NextRequest) {
   // Pagamento de contrato da Bienal (cobrança criada em /contrato-bienal): identificado pelo id
   // da cobrança, antes de qualquer lógica de autores. Sem isso, o customer dela poderia casar
   // com o Pix Automático de um autor logo abaixo e ser tratado como mensalidade de plano.
-  const contratoBienal = await prisma.contratoBienal.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
+  const contratoBienal = await prisma.contratoBienal.findFirst({
+    where: { OR: [{ asaasPaymentId: cobranca.id }, ...(cobranca.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] },
+    select: { id: true },
+  });
   if (contratoBienal) {
     await marcarContratoPago(contratoBienal.id, cobranca.netValueCentavos);
     return NextResponse.json({ received: true }, { status: 200 });

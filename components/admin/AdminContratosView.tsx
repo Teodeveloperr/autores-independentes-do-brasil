@@ -191,7 +191,7 @@ export default function AdminContratosView({
         c.email,
         c.telefone,
         PACOTES[c.pacote as PacoteContrato]?.nome ?? c.pacote,
-        c.formaPagamento === "pix" ? "Pix" : "Cartão",
+        c.formaPagamento === "pix" ? "Pix" : c.parcelas > 1 ? `Cartão em ${c.parcelas}x` : "Cartão",
         reais(c.valorTabelaCentavos),
         c.descontoPercentual,
         reais(c.valorCentavos),
@@ -362,7 +362,7 @@ export default function AdminContratosView({
                     </td>
                     <td style={td}>{PACOTES[c.pacote as PacoteContrato]?.nome ?? c.pacote}</td>
                     <td style={td}>
-                      {c.formaPagamento === "pix" ? "Pix" : "Cartão"}
+                      {c.formaPagamento === "pix" ? "Pix" : c.parcelas > 1 ? `Cartão em ${c.parcelas}x` : "Cartão"}
                       {c.descontoPercentual > 0 && <div style={{ fontSize: "11px", color: "#666" }}>{c.descontoPercentual}% de desconto</div>}
                     </td>
                     <td style={{ ...td, whiteSpace: "nowrap" }}>{brl(c.valorCentavos)}</td>

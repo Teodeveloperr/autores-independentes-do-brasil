@@ -23,6 +23,7 @@ import {
   calcularPrecoContrato,
   formaPagamentoValida,
   pacoteValido,
+  parcelasValidas,
   rotuloHorario,
   type HorarioEscolhido,
 } from "@/lib/contrato/config";
@@ -88,6 +89,8 @@ export async function iniciarContrato(formData: FormData): Promise<IniciarContra
   const forma = texto(formData.get("formaPagamento"), 10);
   if (!pacoteValido(pacote)) return { erro: "Escolha um pacote." };
   if (!formaPagamentoValida(forma)) return { erro: "Escolha a forma de pagamento." };
+  const parcelas = Number(texto(formData.get("parcelas"), 2) || "1");
+  if (!parcelasValidas(pacote, forma, parcelas)) return { erro: "Número de parcelas inválido para este pacote." };
 
   let horarios: HorarioEscolhido[] = [];
   try {
@@ -154,6 +157,7 @@ export async function iniciarContrato(formData: FormData): Promise<IniciarContra
       token,
       pacote,
       formaPagamento: forma,
+      parcelas: forma === "pix" ? 1 : parcelas,
       valorTabelaCentavos: preco.tabelaCentavos,
       descontoPercentual: preco.descontoPercentual,
       valorCentavos: preco.valorCentavos,
@@ -366,6 +370,10 @@ export async function gerarPagamento(token: string): Promise<GerarPagamentoResul
     }
     if (cobranca && cobranca.status === "PENDING" && contrato.asaasInvoiceUrl) {
       return { pagamentoUrl: contrato.asaasInvoiceUrl };
+    }
+    // Parcelado no cartão: recriar apagaria só uma parcela. A equipe resolve pelo painel da Asaas.
+    if (contrato.asaasInstallmentId) {
+      return { erro: "Não conseguimos reabrir o pagamento parcelado. Fale com a equipe pelo WhatsApp." };
     }
   }
 

@@ -71,6 +71,7 @@ export default function ContratoWizard({
   const [passo, setPasso] = useState(1);
   const [pacote, setPacote] = useState<PacoteContrato>("standard");
   const [forma, setForma] = useState<FormaPagamentoContrato>("pix");
+  const [parcelas, setParcelas] = useState(1);
   const [ocupacao, setOcupacao] = useState(ocupacaoInicial);
   const [horarios, setHorarios] = useState<HorarioEscolhido[]>([]);
   const [erro, setErro] = useState("");
@@ -102,6 +103,13 @@ export default function ContratoWizard({
   const preco = calcularPrecoContrato(pacote, forma, planoAutor);
   const descontoPlano = (planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor]) || 0;
   const direitos = PACOTES[pacote];
+  const opcoesPagamento: { chave: string; forma: FormaPagamentoContrato; parcelas: number; rotulo: string }[] = [
+    { chave: "pix", forma: "pix", parcelas: 1, rotulo: `Pix (${DESCONTO_PIX_PERCENTUAL}% de desconto)` },
+    { chave: "cartao-1", forma: "cartao", parcelas: 1, rotulo: "Cartão de crédito à vista" },
+    ...(direitos.parcelasMax > 1
+      ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(calcularPrecoContrato(pacote, "cartao", planoAutor).valorCentavos / 2))}` }]
+      : []),
+  ];
   const horariosCompletos = horarios.filter((h) => h.tipo === "balcao").length === direitos.balcao && horarios.filter((h) => h.tipo === "auditorio").length === direitos.auditorio;
 
   function atualizar<K extends keyof typeof dados>(campo: K, valor: (typeof dados)[K]) {
@@ -119,6 +127,8 @@ export default function ContratoWizard({
   function trocarPacote(novo: PacoteContrato) {
     setPacote(novo);
     setHorarios([]);
+    // Se a parcela escolhida não existe no novo pacote (Lançamento só à vista), volta para à vista.
+    if (parcelas > PACOTES[novo].parcelasMax) setParcelas(1);
   }
 
   async function aoSairDoCep() {
@@ -147,6 +157,7 @@ export default function ContratoWizard({
     if (typeof turnstile === "string") formData.set("cf-turnstile-response", turnstile);
     formData.set("pacote", pacote);
     formData.set("formaPagamento", forma);
+    formData.set("parcelas", String(forma === "pix" ? 1 : parcelas));
     formData.set("horarios", JSON.stringify(horarios));
     for (const [campo, valor] of Object.entries(dados)) formData.set(campo, valor);
 
@@ -279,25 +290,31 @@ export default function ContratoWizard({
           <div>
             <div style={{ fontWeight: 700, fontSize: "14px", marginBottom: "8px" }}>Forma de pagamento</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-              {(["pix", "cartao"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setForma(f)}
-                  aria-pressed={forma === f}
-                  style={{
-                    background: forma === f ? "#009B3A" : "white",
-                    color: forma === f ? "white" : "#262626",
-                    border: forma === f ? "1px solid #009B3A" : "1px solid #DDD",
-                    padding: "10px 18px",
-                    borderRadius: "6px",
-                    fontSize: "14px",
-                    fontWeight: 600,
-                  }}
-                >
-                  {f === "pix" ? `Pix (${DESCONTO_PIX_PERCENTUAL}% de desconto)` : "Cartão de crédito à vista"}
-                </button>
-              ))}
+              {opcoesPagamento.map((o) => {
+                const ativo = forma === o.forma && parcelas === o.parcelas;
+                return (
+                  <button
+                    key={o.chave}
+                    type="button"
+                    onClick={() => {
+                      setForma(o.forma);
+                      setParcelas(o.parcelas);
+                    }}
+                    aria-pressed={ativo}
+                    style={{
+                      background: ativo ? "#009B3A" : "white",
+                      color: ativo ? "white" : "#262626",
+                      border: ativo ? "1px solid #009B3A" : "1px solid #DDD",
+                      padding: "10px 18px",
+                      borderRadius: "6px",
+                      fontSize: "14px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {o.rotulo}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -310,6 +327,11 @@ export default function ContratoWizard({
               </div>
             )}
             <div style={{ fontSize: "20px", fontWeight: 700, color: "#002776" }}>Total: {brlMilhar(preco.valorCentavos)}</div>
+            {forma === "cartao" && parcelas > 1 && (
+              <div>
+                Em {parcelas}x de {brlMilhar(Math.round(preco.valorCentavos / parcelas))} no cartão de crédito.
+              </div>
+            )}
             {!planoAutor && (
               <div style={{ fontSize: "12px", color: "#666", marginTop: "6px" }}>
                 Assinantes dos planos Premium e Premium+ têm desconto adicional.{" "}
