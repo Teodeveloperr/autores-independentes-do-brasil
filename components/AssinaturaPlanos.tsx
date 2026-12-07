@@ -34,6 +34,7 @@ function PlanoPagoCard({
   isLoggedIn,
   planoAtual,
   planoParceladoAte,
+  notaDesconto,
 }: {
   slug: "essencial" | "premium" | "premiumPlus";
   ciclo: CicloAssinatura;
@@ -43,6 +44,8 @@ function PlanoPagoCard({
   isLoggedIn: boolean;
   planoAtual: string;
   planoParceladoAte: Date | null;
+  /** Mostra o asterisco explicativo do desconto em bienais abaixo do botão de assinar. */
+  notaDesconto?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<AssinarState, FormData>(iniciarAssinatura, undefined);
   const [metodoEscolhido, setMetodoEscolhido] = useState<"cartao" | null>(null);
@@ -330,6 +333,9 @@ function PlanoPagoCard({
           )}
         </form>
       )}
+      {notaDesconto && (
+        <p style={{ fontSize: "12px", color: "#666", textAlign: "center", margin: 0 }}>* Desconto para pagamentos à vista no cartão ou Pix</p>
+      )}
     </div>
   );
 }
@@ -416,6 +422,7 @@ export default function AssinaturaPlanos({
 
         <PlanoPagoCard
           slug="premium"
+          notaDesconto
           ciclo={ciclo}
           isLoggedIn={isLoggedIn}
           planoAtual={planoAtual}
@@ -426,7 +433,7 @@ export default function AssinaturaPlanos({
             "Destaque nas páginas de Autores e Livros",
             "Destaque na página inicial",
             "Selo de perfil verificado",
-            "Desconto de 10% em bienais",
+            "Desconto de 10%* em bienais",
             "Relatório de vendas detalhado",
             "Prioridade no suporte",
           ]}
@@ -434,6 +441,7 @@ export default function AssinaturaPlanos({
 
         <PlanoPagoCard
           slug="premiumPlus"
+          notaDesconto
           ciclo={ciclo}
           destaqueLabel="★ MAIS COMPLETO"
           elevado
@@ -446,7 +454,7 @@ export default function AssinaturaPlanos({
             "2 horas de participação em uma Bienal de 2027",
             "Acesso ao Grupo Premium exclusivo",
             "Acesso a editais e chamadas exclusivas",
-            "Até 20% de desconto em pacotes de Bienal",
+            "Até 20%* de desconto em pacotes de Bienal",
           ]}
         />
       </div>
