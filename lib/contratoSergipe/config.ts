@@ -1,7 +1,7 @@
 // Regras fixas do contrato de participação na 2ª Bienal do Livro de Sergipe 2027: pacotes, preços,
 // pagamento, janela de horários e dados da contratada. Sem dependência de servidor, pra poder ser
 // usado tanto na tela (grade de horários) quanto no PDF. Cópia separada do contrato do Rio
-// (lib/contrato/config.ts): aqui não há desconto de Pix nem de plano, e o cartão pode ser em 2x.
+// (lib/contrato/config.ts): aqui não há desconto de Pix; só o de plano de assinatura (logado), e o cartão pode ser em 2x.
 
 export const TEXTO_VERSAO = "bienal-sergipe-2027-v1";
 
@@ -32,6 +32,16 @@ export function linkGrupoWhatsappSergipe(): string {
   return process.env.GRUPO_BIENAL_SERGIPE_URL ?? "";
 }
 
+// Repasse: de cada pagamento de contrato de Sergipe, 90% vai por Pix para o parceiro (Instituto Palavra que Liberta)
+// e 10% fica com a plataforma. A chave é pública (já consta no regulamento do prêmio); as variáveis
+// SERGIPE_PIX_CHAVE / SERGIPE_PIX_TIPO (CPF, CNPJ, EMAIL, PHONE ou EVP) permitem trocá-la sem mexer no código.
+export const SERGIPE_PERCENTUAL_PARCEIRO = 90;
+export const SERGIPE_PIX_PARCEIRO = { chave: "institutopalavraqueliberta@gmail.com", tipo: "EMAIL" } as const;
+
+export function valorParceiroSergipeCentavos(valorPagoCentavos: number): number {
+  return Math.round((valorPagoCentavos * SERGIPE_PERCENTUAL_PARCEIRO) / 100);
+}
+
 export const CONTRATADA = {
   razaoSocial: "LIGA DOS ILUSTRADORES, ESCRITORES E POETAS DE EUSÉBIO",
   nomeFantasia: "INSTITUTO PALAVRA QUE LIBERTA",
@@ -46,7 +56,7 @@ export type PacoteContrato = (typeof PACOTES_CONTRATO)[number];
 
 export type DireitosPacote = {
   nome: string;
-  /** Preço final: não há desconto de Pix nem de plano de assinatura. */
+  /** Preço de tabela (assinantes Premium/Premium+ logados têm desconto, ver calcularPrecoContrato). */
   valorCentavos: number;
   /** Blocos de lançamento (4h cada) que o autor escolhe na grade (Premium não escolhe horário). */
   periodosLancamento: number;
@@ -96,9 +106,24 @@ export function parcelasValidas(pacote: PacoteContrato, forma: FormaPagamentoCon
   return parcelas <= PACOTES[pacote].parcelasMax;
 }
 
+// Desconto por plano de assinatura (vale no Pix e no cartão, à vista ou parcelado). Só com a pessoa logada.
+export const DESCONTO_PLANO_PERCENTUAL: Record<string, number> = {
+  "Autor Premium": 10,
+  "Autor Premium+": 20,
+};
+
+export type PrecoContrato = {
+  tabelaCentavos: number;
+  descontoPercentual: number;
+  valorCentavos: number;
+};
+
 /** O valor vem sempre do servidor: o que chega do navegador nunca é usado. */
-export function valorDoPacoteCentavos(pacote: PacoteContrato): number {
-  return PACOTES[pacote].valorCentavos;
+export function calcularPrecoContrato(pacote: PacoteContrato, planoAutor: string | null | undefined): PrecoContrato {
+  const tabelaCentavos = PACOTES[pacote].valorCentavos;
+  const descontoPercentual = (planoAutor && DESCONTO_PLANO_PERCENTUAL[planoAutor]) || 0;
+  const valorCentavos = Math.round(tabelaCentavos * (1 - descontoPercentual / 100));
+  return { tabelaCentavos, descontoPercentual, valorCentavos };
 }
 
 export function descricaoPagamentoContrato(forma: FormaPagamentoContrato, parcelas: number): string {

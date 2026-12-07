@@ -4,6 +4,7 @@ import { verificarWebhookAsaas, buscarCobranca } from "@/lib/asaas";
 import { sendOrderConfirmationEmail, sendNewSaleEmail, sendNovaCobrancaAssinaturaEmail, sendWelcomeEmail } from "@/lib/email";
 import { marcarContratoPago } from "@/lib/contrato/servico";
 import { marcarContratoPago as marcarContratoSergipePago } from "@/lib/contratoSergipe/servico";
+import { cancelarRepasseSergipeEstornado, registrarPagamentoSergipe } from "@/lib/contratoSergipe/repasse";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
 import { ehEbook } from "@/lib/ebook";
@@ -282,6 +283,7 @@ export async function POST(request: NextRequest) {
       await marcarInscricaoPremioEstornada(inscricaoEstornada.id, evento);
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
     const kitEstornado = await prisma.pedidoKit.findFirst({
       where: { OR: [{ asaasPaymentId: paymentId }, ...(cobrancaEstornada?.installment ? [{ asaasInstallmentId: cobrancaEstornada.installment }] : [])] },
       select: { id: true, numero: true },
@@ -341,6 +343,8 @@ export async function POST(request: NextRequest) {
   });
   if (contratoSergipe) {
     await marcarContratoSergipePago(contratoSergipe.id, cobranca.netValueCentavos);
+    // Fatia do parceiro (90%) de cada pagamento (à vista ou parcela): sai por Pix quando o saldo estiver disponível.
+    await registrarPagamentoSergipe(contratoSergipe.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

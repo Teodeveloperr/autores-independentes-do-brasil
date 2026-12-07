@@ -136,6 +136,16 @@ De cada pagamento do Premium+, **46,8% vão para o parceiro** por Pix e o restan
 O contrato online (`/contrato-bienal`, `lib/contrato/`) gera uma cobrança na Asaas (`criarCobrancaContrato`). No
 pagamento, `marcarContratoPago` marca o contrato como pago. É um fluxo separado: **atraso nesse pagamento não afeta o plano do autor**.
 
+### Contrato da Bienal de Sergipe: repasse 90/10
+
+O contrato de Sergipe (`/contrato-bienal-sergipe`, `lib/contratoSergipe/`) funciona como o do Rio, mas **90% de cada pagamento
+recebido vai por Pix para o Instituto Palavra que Liberta e 10% fica com a plataforma** (`lib/contratoSergipe/repasse.ts`).
+O webhook grava cada pagamento (à vista ou cada parcela do cartão em 2x) em `ContratoSergipePagamento`, com a fatia de 90%.
+O repasse sai quando o saldo fica disponível na Asaas: no Pix, na hora (PAYMENT_RECEIVED); no cartão, pelo cron diário
+(cerca de 32 dias por parcela). Falhou? Fica "erro" e o cron tenta de novo; estorno antes do repasse cancela, depois dele só avisa.
+A chave é `institutopalavraqueliberta@gmail.com` (EMAIL), em `SERGIPE_PIX_PARCEIRO`; as variáveis `SERGIPE_PIX_CHAVE` /
+`SERGIPE_PIX_TIPO` permitem trocá-la. O percentual é `SERGIPE_PERCENTUAL_PARCEIRO` em `lib/contratoSergipe/config.ts`.
+
 ## 6.1. Taxa de inscrição do prêmio literário
 
 A taxa do **1º Prêmio Autores do Brasil de Literatura 2027** (R$ 187,00 por categoria, `PREMIO_VALOR_CENTAVOS` em
