@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import {
   assinarContrato,
@@ -15,6 +16,8 @@ import {
   FRASE_ACEITE,
   PACOTES,
   PACOTES_CONTRATO,
+  DESCONTO_PLANO_PERCENTUAL,
+  calcularPrecoContrato,
   WHATSAPP_NEGOCIADO_EXIBIDO,
   WHATSAPP_NEGOCIADO_URL,
   type FormaPagamentoContrato,
@@ -58,9 +61,11 @@ function Erro({ texto }: { texto: string }) {
 export default function ContratoSergipeWizard({
   prefill,
   ocupacaoInicial,
+  planoAutor,
 }: {
   prefill: Prefill;
   ocupacaoInicial: DisponibilidadeAgenda;
+  planoAutor: string | null;
 }) {
   const [passo, setPasso] = useState(1);
   const [pacote, setPacote] = useState<PacoteContrato>("single");
@@ -95,6 +100,7 @@ export default function ContratoSergipeWizard({
   const [assinaturaPng, setAssinaturaPng] = useState<string | null>(null);
 
   const direitos = PACOTES[pacote];
+  const preco = calcularPrecoContrato(pacote, planoAutor);
   const temHorario = direitos.periodosLancamento > 0;
   // O Premium não escolhe horário: o passo "Horário" some da barra e do caminho.
   const passosVisiveis = temHorario ? PASSOS : PASSOS.filter((p) => p !== "Horário");
@@ -103,7 +109,7 @@ export default function ContratoSergipeWizard({
   const opcoesPagamento: { chave: string; forma: FormaPagamentoContrato; parcelas: number; rotulo: string }[] = [
     { chave: "pix", forma: "pix", parcelas: 1, rotulo: "Pix" },
     { chave: "cartao-1", forma: "cartao", parcelas: 1, rotulo: "Cartão de crédito à vista" },
-    ...(direitos.parcelasMax > 1 ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(direitos.valorCentavos / 2))}` }] : []),
+    ...(direitos.parcelasMax > 1 ? [{ chave: "cartao-2", forma: "cartao" as const, parcelas: 2, rotulo: `Cartão em 2x de ${brlMilhar(Math.round(preco.valorCentavos / 2))}` }] : []),
   ];
 
   function atualizar<K extends keyof typeof dados>(campo: K, valor: (typeof dados)[K]) {
@@ -285,7 +291,19 @@ export default function ContratoSergipeWizard({
                   }}
                 >
                   <span style={{ fontWeight: 700, fontSize: "16px", color: "#002776" }}>{d.nome}</span>
-                  <span style={{ fontSize: "20px", fontWeight: 700 }}>{brlMilhar(d.valorCentavos)}</span>
+                  <span style={{ fontSize: "20px", fontWeight: 700 }}>
+                    {(() => {
+                      const pr = calcularPrecoContrato(p, planoAutor);
+                      return pr.descontoPercentual > 0 ? (
+                        <>
+                          <s style={{ fontSize: "13px", fontWeight: 400, color: "#888", marginRight: "6px" }}>{brlMilhar(pr.tabelaCentavos)}</s>
+                          {brlMilhar(pr.valorCentavos)}
+                        </>
+                      ) : (
+                        brlMilhar(d.valorCentavos)
+                      );
+                    })()}
+                  </span>
                   <span style={{ fontSize: "12px", color: "#555", lineHeight: 1.5 }}>{d.resumo}</span>
                 </button>
               );
@@ -324,10 +342,25 @@ export default function ContratoSergipeWizard({
           </div>
 
           <div style={{ background: "#F6F6F6", borderRadius: "8px", padding: "16px 18px", fontSize: "14px", lineHeight: 1.8 }}>
-            <div style={{ fontSize: "20px", fontWeight: 700, color: "#002776" }}>Total: {brlMilhar(direitos.valorCentavos)}</div>
+            {preco.descontoPercentual > 0 && (
+              <>
+                <div>Valor de tabela: {brlMilhar(preco.tabelaCentavos)}</div>
+                <div style={{ color: "#0a6130" }}>Desconto de {preco.descontoPercentual}% do seu plano ({planoAutor})</div>
+              </>
+            )}
+            <div style={{ fontSize: "20px", fontWeight: 700, color: "#002776" }}>Total: {brlMilhar(preco.valorCentavos)}</div>
             {forma === "cartao" && parcelas > 1 && (
               <div>
-                Em {parcelas}x de {brlMilhar(Math.round(direitos.valorCentavos / parcelas))} no cartão de crédito.
+                Em {parcelas}x de {brlMilhar(Math.round(preco.valorCentavos / parcelas))} no cartão de crédito.
+              </div>
+            )}
+            {!planoAutor && (
+              <div style={{ fontSize: "12px", color: "#666", marginTop: "6px" }}>
+                Assinantes dos planos Premium e Premium+ têm desconto ({DESCONTO_PLANO_PERCENTUAL["Autor Premium"]}% e {DESCONTO_PLANO_PERCENTUAL["Autor Premium+"]}%), no Pix e no cartão.{" "}
+                <Link href="/login" style={{ color: "#002776", fontWeight: 600 }}>
+                  Entre na sua conta
+                </Link>{" "}
+                para aplicá-lo.
               </div>
             )}
             {pacote === "lancamento" && <div style={{ fontSize: "12px", color: "#666" }}>Este pacote aceita apenas Pix ou cartão à vista.</div>}
@@ -539,7 +572,7 @@ export default function ContratoSergipeWizard({
           <div>
             <h2 style={{ fontSize: "22px", fontWeight: 700, color: "#002776", marginBottom: "4px" }}>Leia e assine o contrato</h2>
             <p style={{ fontSize: "14px", color: "#666" }}>
-              Valor do pacote {direitos.nome}: <strong>{brlMilhar(direitos.valorCentavos)}</strong>. O número do contrato é gerado no momento da assinatura.
+              Valor do pacote {direitos.nome}: <strong>{brlMilhar(preco.valorCentavos)}</strong>{preco.descontoPercentual > 0 ? ` (${preco.descontoPercentual}% de desconto do seu plano)` : ""}. O número do contrato é gerado no momento da assinatura.
             </p>
           </div>
 

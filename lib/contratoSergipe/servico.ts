@@ -27,6 +27,7 @@ export function dadosTextoDoContrato(c: ContratoSergipe): DadosContratoTexto {
     formaPagamento: c.formaPagamento as FormaPagamentoContrato,
     parcelas: c.parcelas,
     valorCentavos: c.valorCentavos,
+    descontoPercentual: c.descontoPercentual,
     tipoPessoa: c.tipoPessoa === "juridica" ? "juridica" : "fisica",
     nome: c.nome,
     cpfCnpj: c.cpfCnpj,

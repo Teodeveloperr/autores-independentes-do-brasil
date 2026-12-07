@@ -28,7 +28,7 @@ import {
   pacoteValido,
   parcelasValidas,
   rotuloHorario,
-  valorDoPacoteCentavos,
+  calcularPrecoContrato,
   type HorarioEscolhido,
   type PacoteContrato,
 } from "@/lib/contratoSergipe/config";
@@ -146,8 +146,10 @@ export async function iniciarContrato(formData: FormData): Promise<IniciarContra
     return { erro: "Muitas tentativas com este e-mail. Aguarde um pouco e tente de novo." };
   }
 
-  // O preço nunca vem do navegador e não há desconto: o valor é o do pacote.
+  // O desconto de assinante só vale com a pessoa logada; o preço nunca vem do navegador.
   const author = await getCurrentAuthor();
+  const planoAssinante = author?.plano ?? null;
+  const preco = calcularPrecoContrato(pacote, planoAssinante);
   const token = crypto.randomBytes(24).toString("base64url");
   const codigo = gerarCodigo();
 
@@ -157,7 +159,10 @@ export async function iniciarContrato(formData: FormData): Promise<IniciarContra
       pacote,
       formaPagamento: forma,
       parcelas: forma === "pix" ? 1 : parcelas,
-      valorCentavos: valorDoPacoteCentavos(pacote),
+      valorTabelaCentavos: preco.tabelaCentavos,
+      descontoPercentual: preco.descontoPercentual,
+      valorCentavos: preco.valorCentavos,
+      planoAssinante,
       textoVersao: TEXTO_VERSAO,
       tipoPessoa,
       nome,

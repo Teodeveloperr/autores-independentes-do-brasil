@@ -31,6 +31,8 @@ export type DadosContratoTexto = DadosContratante & {
   formaPagamento: FormaPagamentoContrato;
   parcelas: number;
   valorCentavos: number;
+  /** Desconto do plano de assinatura, em %, quando houver. */
+  descontoPercentual?: number;
 };
 
 function qualificarContratante(d: DadosContratante): string {
@@ -69,7 +71,7 @@ export function montarContrato(d: DadosContratoTexto): ContratoMontado {
         ...linhasPacotes,
         "PAGAMENTO:",
         descricaoPagamentoContrato(d.formaPagamento, d.parcelas),
-        `VALOR: ${valor}${parcelaTexto}`,
+        `VALOR: ${valor}${parcelaTexto}${d.descontoPercentual ? ` (${d.descontoPercentual}% DESCONTO)` : ""}`,
         "2.2. O valor indicado corresponde exclusivamente ao investimento de participação no pacote escolhido.",
       ],
     },

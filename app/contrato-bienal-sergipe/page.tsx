@@ -35,7 +35,7 @@ export default async function ContratoBienalSergipePage() {
           </div>
 
           {aberto && assinaturaContratada ? (
-            <ContratoSergipeWizard prefill={author ? { nome: author.nome, email: author.email, cpf: author.cpf ?? "" } : null} ocupacaoInicial={ocupacao} />
+            <ContratoSergipeWizard prefill={author ? { nome: author.nome, email: author.email, cpf: author.cpf ?? "" } : null} ocupacaoInicial={ocupacao} planoAutor={author?.plano ?? null} />
           ) : (
             <div style={{ background: "white", color: "#262626", padding: "32px", borderRadius: "8px", maxWidth: "560px", textAlign: "center" }}>
               <h2 style={{ fontSize: "20px", fontWeight: 700, color: "#002776", marginBottom: "10px" }}>Contratação indisponível no momento</h2>

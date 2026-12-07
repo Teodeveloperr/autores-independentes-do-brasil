@@ -209,7 +209,7 @@ Cópia separada do contrato do Rio (código em `lib/contratoSergipe/`, `componen
 `ContratoSergipe` e `ContratoSergipeReserva`). Mesmo fluxo: dados, código por e-mail, assinatura, pagamento na Asaas.
 
 - **Pacotes** (em `lib/contratoSergipe/config.ts`): Premium R$ 2.000 (Pix ou cartão até 2x, sem horário), Single R$ 900 (Pix ou cartão até 2x,
-  1 lançamento) e Lançamento R$ 400 (Pix ou cartão à vista, 1 lançamento). Sem desconto de Pix nem de plano. Dias: 04 a 08/08/2027. Lançamentos em blocos
+  1 lançamento) e Lançamento R$ 400 (Pix ou cartão à vista, 1 lançamento). Sem desconto de Pix; assinantes Premium (10%) e Premium+ (20%) logados têm desconto no Pix e no cartão (`DESCONTO_PLANO_PERCENTUAL` em `lib/contratoSergipe/config.ts`). Dias: 04 a 08/08/2027. Lançamentos em blocos
   de 4h a partir das 9h (abertura da Bienal), um por bloco: 9h, 13h e 17h (a Bienal fecha às 21h; se mudar, ajuste `HORA_FECHAMENTO`).
 - **Abertura ao público:** só com a variável `CONTRATO_SERGIPE_ABERTO=true`. Fechado, a página mostra "indisponível" e a aba do menu some. O texto
   (`lib/contratoSergipe/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão do advogado antes de abrir. Mudou o texto, mude `TEXTO_VERSAO`.
