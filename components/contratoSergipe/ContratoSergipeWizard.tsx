@@ -358,9 +358,9 @@ export default function ContratoSergipeWizard({
               <div style={{ fontSize: "12px", color: "#666" }}>O desconto do seu plano vale só no Pix e no cartão à vista; no cartão em 2x o valor é o de tabela.</div>
             )}
             {!planoAutor && (
-              <div style={{ fontSize: "12px", color: "#666", marginTop: "6px" }}>
-                Assinantes dos planos Premium e Premium+ têm desconto ({DESCONTO_PLANO_PERCENTUAL["Autor Premium"]}% e {DESCONTO_PLANO_PERCENTUAL["Autor Premium+"]}%) no Pix e no cartão à vista.{" "}
-                <Link href="/login" style={{ color: "#002776", fontWeight: 600 }}>
+              <div style={{ background: "#FFF9E6", border: "2px solid #FFDF00", borderRadius: "8px", padding: "12px 14px", marginTop: "10px", fontSize: "15px", fontWeight: 600, color: "#262626", lineHeight: 1.5 }}>
+                🎁 Assinantes dos planos Premium e Premium+ têm desconto ({DESCONTO_PLANO_PERCENTUAL["Autor Premium"]}% e {DESCONTO_PLANO_PERCENTUAL["Autor Premium+"]}%) no Pix e no cartão à vista.{" "}
+                <Link href="/login" style={{ color: "#002776", fontWeight: 700, textDecoration: "underline" }}>
                   Entre na sua conta
                 </Link>{" "}
                 para aplicá-lo.
