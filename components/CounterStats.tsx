@@ -28,11 +28,11 @@ function StatItem({ stat, active }: { stat: Stat; active: boolean }) {
   const value = useCountUp(stat.value, active);
   return (
     <div>
-      <div style={{ fontSize: "56px", fontWeight: 700, marginBottom: "8px" }}>
+      <div className="counter-numero" style={{ fontSize: "56px", fontWeight: 700, marginBottom: "8px" }}>
         {value}
         {stat.suffix ?? ""}
       </div>
-      <div style={{ fontSize: "16px", fontWeight: 600 }}>{stat.label}</div>
+      <div className="counter-rotulo" style={{ fontSize: "16px", fontWeight: 600 }}>{stat.label}</div>
     </div>
   );
 }
@@ -63,7 +63,7 @@ export default function CounterStats({ stats }: { stats: Stat[] }) {
   }, []);
 
   return (
-    <div ref={ref} className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "60px" }}>
+    <div ref={ref} className="responsive-grid counter-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "60px" }}>
       {stats.map((s) => (
         <StatItem key={s.label} stat={s} active={active} />
       ))}

@@ -427,3 +427,42 @@ img {
 /* Ícone do Instagram no menu: acende na cor do site ao passar o mouse ou focar. */
 .icone-social { transition: color 0.15s; }
 .icone-social:hover, .icone-social:focus-visible { color: #009B3A !important; }
+
+/* Tablet em pé (iPad retrato, 561–900px): o hero da home e os contadores mantêm as proporções.
+   Sem isto, o título de 42px ficava gigante numa coluna estreita, com o logo pequeno ao lado, e os
+   contadores (3 itens) viravam 2 colunas com um item sozinho embaixo. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .hero-grid {
+    gap: 28px !important;
+    padding: 24px 32px 32px !important;
+  }
+  .hero-titulo {
+    font-size: 30px !important;
+    margin-bottom: 18px !important;
+  }
+  .hero-subtitulo {
+    font-size: 17px !important;
+    margin-bottom: 24px !important;
+  }
+  .hero-titulo-premio {
+    font-size: 30px !important;
+  }
+  .hero-imagem {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .hero-imagem-premio {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .responsive-grid.counter-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 16px !important;
+  }
+  .counter-numero {
+    font-size: 44px !important;
+  }
+  .counter-rotulo {
+    font-size: 13px !important;
+  }
+}
