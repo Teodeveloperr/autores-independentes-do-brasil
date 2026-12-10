@@ -466,3 +466,19 @@ img {
     font-size: 13px !important;
   }
 }
+
+/* Seção dos kits Prata/Ouro na home, no iPad em pé: imagem em cima e texto embaixo, em largura inteira
+   (lado a lado, a imagem ficava pequena e o texto longo espremido numa coluna estreita). */
+@media (min-width: 561px) and (max-width: 900px) {
+  .responsive-grid.kits-grid {
+    grid-template-columns: 1fr !important;
+    gap: 28px !important;
+  }
+  .kits-imagem {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .kits-titulo {
+    font-size: 27px !important;
+  }
+}

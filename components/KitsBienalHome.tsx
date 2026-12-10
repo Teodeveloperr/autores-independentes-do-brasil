@@ -7,10 +7,10 @@ export default function KitsBienalHome() {
   return (
     <section
       id="kits-bienal"
-      className="responsive-grid section-pad-lg"
+      className="responsive-grid section-pad-lg kits-grid"
       style={{ background: "white", padding: "48px 40px", marginTop: "20px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "48px", alignItems: "center" }}
     >
-      <div>
+      <div className="kits-imagem">
         <Image
           src="/kits-bienal-2027.webp"
           alt="Você e seu livro na Bienal do Livro Rio 2027: impressão de livros mais lançamento. Kit Prata, 40 cópias, R$ 1.599,00. Kit Ouro, 60 cópias, R$ 2.199,00."
@@ -21,7 +21,7 @@ export default function KitsBienalHome() {
         />
       </div>
       <div>
-        <h2 style={{ fontSize: "30px", fontWeight: 700, color: "#002776", lineHeight: 1.3, marginBottom: "20px" }}>
+        <h2 className="kits-titulo" style={{ fontSize: "30px", fontWeight: 700, color: "#002776", lineHeight: 1.3, marginBottom: "20px" }}>
           Seu livro merece chegar mais longe. E a Bienal do Livro Rio 2027 pode ser o próximo capítulo dessa história!
         </h2>
         <div style={{ display: "flex", flexDirection: "column", gap: "14px", fontSize: "16px", color: "#262626", lineHeight: 1.6 }}>
