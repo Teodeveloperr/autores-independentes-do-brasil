@@ -24,7 +24,7 @@ type Banner = {
   ctaColor: string;
 };
 
-const BANNERS: Banner[] = [
+const BANNERS_BASE: Banner[] = [
   {
     id: "premium-plus",
     emoji: "🏆",
@@ -52,10 +52,37 @@ const BANNERS: Banner[] = [
   },
 ];
 
+const BANNER_SERGIPE: Banner = {
+  id: "bienal-se-2027",
+  emoji: "📚",
+  titulo: "Autores do Brasil na 2ª Bienal do Livro de Sergipe 2027",
+  texto: "De 04 a 08 de agosto de 2027 — escolha seu pacote, assine o contrato e pague online. Lançamentos a partir de R$ 400.",
+  cta: "CONTRATAR AGORA",
+  href: "/contrato-bienal-sergipe",
+  background: "#009B3A",
+  color: "white",
+  ctaBackground: "#FFDF00",
+  ctaColor: "#002776",
+};
+
+const BANNER_PERNAMBUCO: Banner = {
+  id: "bienal-pe-2027",
+  emoji: "📚",
+  titulo: "Autores do Brasil na XVI Bienal do Livro de Pernambuco 2027",
+  texto: "De 01 a 10 de outubro de 2027 — escolha seu pacote, assine o contrato e pague online. Lançamentos a partir de R$ 450.",
+  cta: "CONTRATAR AGORA",
+  href: "/contrato-bienal-pernambuco",
+  background: "#8E1B2D",
+  color: "white",
+  ctaBackground: "#FFDF00",
+  ctaColor: "#002776",
+};
+
 // Troca de banner sozinho a cada alguns segundos, com fade-in/fade-out (ver
 // .home-banner-fade em globals.css) — não pausa ao passar o mouse, mesmo padrão
 // já usado no carrossel do blog (BlogCarousel).
-export default function HomeBannerCarousel() {
+export default function HomeBannerCarousel({ sergipeAberto = false, pernambucoAberto = false }: { sergipeAberto?: boolean; pernambucoAberto?: boolean }) {
+  const BANNERS = [...BANNERS_BASE, ...(sergipeAberto ? [BANNER_SERGIPE] : []), ...(pernambucoAberto ? [BANNER_PERNAMBUCO] : [])];
   const [index, setIndex] = useState(0);
   const total = BANNERS.length;
 

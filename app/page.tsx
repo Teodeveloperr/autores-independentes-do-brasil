@@ -5,6 +5,8 @@ import PublicFooter from "@/components/PublicFooter";
 import BlogCarousel from "@/components/BlogCarousel";
 import HomeHeroCarousel from "@/components/HomeHeroCarousel";
 import HomeBannerCarousel from "@/components/HomeBannerCarousel";
+import { contratoSergipeAberto } from "@/lib/contratoSergipe/config";
+import { contratoPernambucoAberto } from "@/lib/contratoPernambuco/config";
 import KitsBienalHome from "@/components/KitsBienalHome";
 import HomePremiumToast from "@/components/HomePremiumToast";
 import DepoimentosCarousel from "@/components/DepoimentosCarousel";
@@ -79,7 +81,7 @@ export default async function HomePage() {
 
       <HomeHeroCarousel />
 
-      <HomeBannerCarousel />
+      <HomeBannerCarousel sergipeAberto={contratoSergipeAberto()} pernambucoAberto={contratoPernambucoAberto()} />
 
       <section className="responsive-grid section-pad-lg" style={{ background: "white", padding: "48px 40px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "60px", alignItems: "center", marginTop: "20px" }}>
         <div>
