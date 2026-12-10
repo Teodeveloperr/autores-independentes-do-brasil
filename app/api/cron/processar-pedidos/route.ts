@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { processarRepasse, enviarConfirmacaoRecebimento } from "@/lib/repasse";
 import { processarRepasseKit, processarRepasseParceiro } from "@/lib/repasseParceiro";
 import { repassarPagamentosSergipeDisponiveis } from "@/lib/contratoSergipe/repasse";
+import { repassarPagamentosPernambucoDisponiveis } from "@/lib/contratoPernambuco/repasse";
 import { cancelarInscricoesPremioAbandonadas, repassarInscricoesPremioDisponiveis } from "@/lib/premioPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
@@ -89,6 +90,8 @@ export async function GET(request: Request) {
 
   // Contratos da Bienal de Sergipe: 90% de cada pagamento vai por Pix para o Instituto (ver lib/contratoSergipe/repasse.ts).
   const repassesSergipe = await repassarPagamentosSergipeDisponiveis();
+  // Idem para os contratos da Bienal de Pernambuco.
+  const repassesPernambuco = await repassarPagamentosPernambucoDisponiveis();
 
   // Taxa de inscrição do prêmio paga pela plataforma: o valor líquido vai por Pix para o Instituto assim que o saldo
   // fica disponível na Asaas (cartão: cerca de 32 dias). E cobranças abandonadas são canceladas.
@@ -221,6 +224,8 @@ export async function GET(request: Request) {
     repassesKitLiberados,
     repassesSergipeProcessados: repassesSergipe.processados,
     repassesSergipeLiberados: repassesSergipe.liberados,
+    repassesPernambucoProcessados: repassesPernambuco.processados,
+    repassesPernambucoLiberados: repassesPernambuco.liberados,
     repassesPremioProcessados: repassesPremio.processados,
     repassesPremioLiberados: repassesPremio.liberados,
     inscricoesPremioCanceladas,

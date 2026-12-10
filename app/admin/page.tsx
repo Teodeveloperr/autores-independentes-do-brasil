@@ -37,6 +37,7 @@ export default async function AdminPage() {
     visitasMesAgg,
     contratos,
     contratosSergipe,
+    contratosPernambuco,
     contratoConfig,
     premiumPlusBienal,
     acessosEbook,
@@ -75,6 +76,11 @@ export default async function AdminPage() {
       include: { reservas: true },
     }),
     prisma.contratoSergipe.findMany({
+      orderBy: { createdAt: "desc" },
+      omit: { pdf: true, assinaturaPng: true, codigoHash: true, assinaturaUserAgent: true },
+      include: { reservas: true },
+    }),
+    prisma.contratoPernambuco.findMany({
       orderBy: { createdAt: "desc" },
       omit: { pdf: true, assinaturaPng: true, codigoHash: true, assinaturaUserAgent: true },
       include: { reservas: true },
@@ -130,6 +136,7 @@ export default async function AdminPage() {
       saldoAsaasCentavos={saldoAsaasCentavos}
       contratos={contratos}
       contratosSergipe={contratosSergipe}
+      contratosPernambuco={contratosPernambuco}
       assinaturaContratada={contratoConfig?.assinaturaContratadaPng ?? null}
       premiumPlusBienal={premiumPlusBienal}
       acessosEbook={acessosEbook}

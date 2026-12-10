@@ -1,6 +1,6 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
-export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
+export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "contratos-pernambuco" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
 
 export type CollectiveEvent = Prisma.CollectiveEventGetPayload<Record<string, never>>;
 export type Opportunity = Prisma.OpportunityGetPayload<Record<string, never>>;
@@ -18,6 +18,10 @@ export type ContratoAdminRow = Prisma.ContratoBienalGetPayload<{
   include: { reservas: true };
 }>;
 export type ContratoSergipeAdminRow = Prisma.ContratoSergipeGetPayload<{
+  omit: { pdf: true; assinaturaPng: true; codigoHash: true; assinaturaUserAgent: true };
+  include: { reservas: true };
+}>;
+export type ContratoPernambucoAdminRow = Prisma.ContratoPernambucoGetPayload<{
   omit: { pdf: true; assinaturaPng: true; codigoHash: true; assinaturaUserAgent: true };
   include: { reservas: true };
 }>;

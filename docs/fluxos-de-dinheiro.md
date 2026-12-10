@@ -146,6 +146,8 @@ O repasse sai quando o saldo fica disponível na Asaas: no Pix, na hora (PAYMENT
 A chave é `institutopalavraqueliberta@gmail.com` (EMAIL), em `SERGIPE_PIX_PARCEIRO`; as variáveis `SERGIPE_PIX_CHAVE` /
 `SERGIPE_PIX_TIPO` permitem trocá-la. O percentual é `SERGIPE_PERCENTUAL_PARCEIRO` em `lib/contratoSergipe/config.ts`.
 
+O contrato de Pernambuco (`/contrato-bienal-pernambuco`, `lib/contratoPernambuco/`) segue o mesmo repasse 90/10 de Sergipe (tabela `ContratoPernambucoPagamento`, cron e webhook).
+
 ## 6.1. Taxa de inscrição do prêmio literário
 
 A taxa do **1º Prêmio Autores do Brasil de Literatura 2027** (R$ 187,00 por categoria, `PREMIO_VALOR_CENTAVOS` em

@@ -218,6 +218,22 @@ Cópia separada do contrato do Rio (código em `lib/contratoSergipe/`, `componen
 - **Grupo de WhatsApp:** variável `GRUPO_BIENAL_SERGIPE_URL` (sem ela, o popup não aparece).
 - **Teste local:** precisa de `CONTRATO_SERGIPE_ABERTO=true` e Turnstile desligado; sem chave da Asaas não há link de pagamento. Apague os contratos de teste depois.
 
+## Contrato da XVI Bienal Internacional do Livro de Pernambuco 2027 (`/contrato-bienal-pernambuco`)
+
+Cópia separada do contrato de Sergipe (código em `lib/contratoPernambuco/`, `components/contratoPernambuco/`, `app/contrato-bienal-pernambuco/`; tabelas
+`ContratoPernambuco`, `ContratoPernambucoReserva` e `ContratoPernambucoPagamento`). Mesmo fluxo: dados, código por e-mail, assinatura, pagamento na Asaas.
+
+- **Evento:** 01 a 10/10/2027. Funcionamento: segunda a sexta, 9h às 21h; sábados e domingos, 10h às 21h.
+- **Pacotes** (em `lib/contratoPernambuco/config.ts`): Premium R$ 3.500 (todos os dias, sem agenda), Standard R$ 2.000 (3 dias de presença, 6h diárias),
+  Single R$ 1.000 (2 dias de presença) e Lançamento R$ 450 (1 bloco de 2h com autógrafos). Pagamento como o Rio: Pix ou cartão; cartão em até 2x em Premium,
+  Standard e Single; Lançamento só à vista. Assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista.
+- **Agenda:** o Lançamento escolhe dia e bloco de 2h (um por bloco; 9h, 11h... na semana; 10h, 12h... no fim de semana). Standard e Single escolhem os dias de presença
+  (sem limite de vagas; gravados com `horaInicio = 0`). As 6h diárias do Standard não são escolhidas no site: a equipe define dentro do funcionamento.
+- **Repasse:** 90% de cada pagamento por Pix para o Instituto (`lib/contratoPernambuco/repasse.ts`, mesma chave e regra de Sergipe; variáveis `PERNAMBUCO_PIX_CHAVE` / `PERNAMBUCO_PIX_TIPO`).
+- **Abertura ao público:** só com `CONTRATO_PERNAMBUCO_ABERTO=true`. O texto (`lib/contratoPernambuco/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão
+  do advogado antes de abrir. Mudou o texto, mude `TEXTO_VERSAO`.
+- **Admin:** aba "Contratos Pernambuco" (resumo, lista, PDF, agenda). **Grupo de WhatsApp:** `GRUPO_BIENAL_PERNAMBUCO_URL`.
+
 ## Mercado Pago (legado)
 
 Há código de assinaturas antigas (`/api/webhooks/mercadopago`) e de vínculo de conta de autor (`/api/auth/mercadopago`). O fluxo

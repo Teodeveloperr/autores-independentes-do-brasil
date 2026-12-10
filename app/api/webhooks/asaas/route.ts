@@ -5,6 +5,8 @@ import { sendOrderConfirmationEmail, sendNewSaleEmail, sendNovaCobrancaAssinatur
 import { marcarContratoPago } from "@/lib/contrato/servico";
 import { marcarContratoPago as marcarContratoSergipePago } from "@/lib/contratoSergipe/servico";
 import { cancelarRepasseSergipeEstornado, registrarPagamentoSergipe } from "@/lib/contratoSergipe/repasse";
+import { marcarContratoPago as marcarContratoPernambucoPago } from "@/lib/contratoPernambuco/servico";
+import { cancelarRepassePernambucoEstornado, registrarPagamentoPernambuco } from "@/lib/contratoPernambuco/repasse";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
 import { ehEbook } from "@/lib/ebook";
@@ -215,6 +217,10 @@ export async function POST(request: NextRequest) {
     if (await prisma.contratoSergipe.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    // Idem para o contrato da Bienal de Pernambuco (inclusive as parcelas do cartão em 2x).
+    if (await prisma.contratoPernambuco.findFirst({ where: { OR: [{ asaasPaymentId: paymentId }, ...(cobranca?.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] }, select: { id: true } })) {
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
     // Mesma proteção para kits da Bienal (checkout /checkout/kit): o customer da Asaas é o do CPF
     // de quem comprou, que pode ser um autor com Pix Automático.
     if (await prisma.pedidoKit.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
@@ -284,6 +290,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
     if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
+    if (await cancelarRepassePernambucoEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
     const kitEstornado = await prisma.pedidoKit.findFirst({
       where: { OR: [{ asaasPaymentId: paymentId }, ...(cobrancaEstornada?.installment ? [{ asaasInstallmentId: cobrancaEstornada.installment }] : [])] },
       select: { id: true, numero: true },
@@ -345,6 +352,18 @@ export async function POST(request: NextRequest) {
     await marcarContratoSergipePago(contratoSergipe.id, cobranca.netValueCentavos);
     // Fatia do parceiro (90%) de cada pagamento (à vista ou parcela): sai por Pix quando o saldo estiver disponível.
     await registrarPagamentoSergipe(contratoSergipe.id, cobranca, evento);
+    return NextResponse.json({ received: true }, { status: 200 });
+  }
+
+  // Contrato da Bienal de Pernambuco (/contrato-bienal-pernambuco): mesmo desenho do de Sergipe (cobrança ou parcelamento).
+  const contratoPernambuco = await prisma.contratoPernambuco.findFirst({
+    where: { OR: [{ asaasPaymentId: cobranca.id }, ...(cobranca.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] },
+    select: { id: true },
+  });
+  if (contratoPernambuco) {
+    await marcarContratoPernambucoPago(contratoPernambuco.id, cobranca.netValueCentavos);
+    // Fatia do parceiro (90%) de cada pagamento (à vista ou parcela): sai por Pix quando o saldo estiver disponível.
+    await registrarPagamentoPernambuco(contratoPernambuco.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

@@ -6,6 +6,7 @@ import MobileNavPanel from "./MobileNavPanel";
 import NavDropdown from "./NavDropdown";
 import CartBadge from "./CartBadge";
 import { contratoSergipeAberto } from "@/lib/contratoSergipe/config";
+import { contratoPernambucoAberto } from "@/lib/contratoPernambuco/config";
 
 type NavKey =
   | "home"
@@ -20,6 +21,7 @@ type NavKey =
   | "oportunidades"
   | "bienal"
   | "bienal-sergipe"
+  | "bienal-pernambuco"
   | "imprimir"
   | "premio"
   | "talkshow"
@@ -46,6 +48,8 @@ function categorias(showContato: boolean): { label: string; items: NavItem[] }[]
         { key: "bienal", label: "Bienal do Rio 2027", href: "/contrato-bienal" },
         // A aba de Sergipe só aparece quando o contrato abre ao público (variável CONTRATO_SERGIPE_ABERTO).
         ...(contratoSergipeAberto() ? [{ key: "bienal-sergipe" as const, label: "Bienal de Sergipe 2027", href: "/contrato-bienal-sergipe" }] : []),
+        // A aba de Pernambuco só aparece quando o contrato abre ao público (variável CONTRATO_PERNAMBUCO_ABERTO).
+        ...(contratoPernambucoAberto() ? [{ key: "bienal-pernambuco" as const, label: "Bienal de Pernambuco 2027", href: "/contrato-bienal-pernambuco" }] : []),
         { key: "premio", label: "Prêmio", href: "/premio" },
       ],
     },
