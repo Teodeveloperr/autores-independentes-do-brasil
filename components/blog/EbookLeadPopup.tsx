@@ -376,7 +376,7 @@ export function EbookLeadPopup({ origem, automatico = true, esperaMs = 2000 }: {
                 <input type="checkbox" checked={dados.aceite} onChange={(ev) => { setDados({ ...dados, aceite: ev.target.checked }); setErro(""); }} style={{ marginTop: "2px", flexShrink: 0 }} />
                 <span>
                   Autorizo o envio do e-book e o contato do Coletivo Autores do Brasil por e-mail e WhatsApp, conforme a{" "}
-                  <Link href="/politica-de-privacidade" target="_blank" style={{ color: "#002776", textDecoration: "underline" }}>Política de Privacidade</Link>.
+                  <Link prefetch={false} href="/politica-de-privacidade" target="_blank" style={{ color: "#002776", textDecoration: "underline" }}>Política de Privacidade</Link>.
                 </span>
               </label>
               {SITE_KEY_TURNSTILE && (

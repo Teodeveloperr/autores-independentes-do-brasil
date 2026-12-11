@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useContaHint, imprimirHrefPara } from "./ContaLinks";
 
 type NavLink = { key: string; label: string; href: string; active?: boolean; externo?: boolean; icone?: ReactNode };
 type NavGroup = { label: string; items: NavLink[] };
@@ -14,6 +15,20 @@ export default function MobileNavPanel({
   cta: { href: string; label: string };
 }) {
   const [open, setOpen] = useState(false);
+  const conta = useContaHint();
+  // Ajusta o link de imprimir e acrescenta os links de painel conforme a sessão (lida no navegador).
+  const gruposComConta: NavGroup[] = groups.map((g) => ({
+    ...g,
+    items: g.items.flatMap((item) =>
+      item.key === "imprimir"
+        ? [
+            { ...item, href: imprimirHrefPara(conta) },
+            ...(conta.autor ? [{ key: "painel", label: "MEU PAINEL", href: "/painel", active: false }] : []),
+            ...(conta.admin ? [{ key: "admin", label: "PAINEL ADMIN", href: "/admin", active: false }] : []),
+          ]
+        : [item],
+    ),
+  }));
 
   return (
     <>
@@ -41,7 +56,7 @@ export default function MobileNavPanel({
           boxShadow: "0 8px 16px rgba(0,0,0,0.08)",
         }}
       >
-        {groups.map((group, i) => (
+        {gruposComConta.map((group, i) => (
           <div key={group.label || i} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {group.label && (
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#999", letterSpacing: "0.5px" }}>{group.label}</div>

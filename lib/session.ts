@@ -8,6 +8,7 @@ import {
   type AdminSessionPayload,
   type AdminPending2FAPayload,
 } from "@/lib/sessionCore";
+import { HINT_AUTOR, HINT_ADMIN } from "@/lib/contaHint";
 
 const AUTHOR_COOKIE = "aib_session";
 const ADMIN_COOKIE = "aib_admin_session";
@@ -25,6 +26,13 @@ export async function createAuthorSession(authorId: string) {
     sameSite: "lax",
     path: "/",
   });
+  cookieStore.set(HINT_AUTOR, "1", {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    expires: expiresAt,
+    sameSite: "lax",
+    path: "/",
+  });
 }
 
 export async function getAuthorSession() {
@@ -36,6 +44,7 @@ export async function getAuthorSession() {
 export async function deleteAuthorSession() {
   const cookieStore = await cookies();
   cookieStore.delete(AUTHOR_COOKIE);
+  cookieStore.delete(HINT_AUTOR);
 }
 
 export async function createAdminSession(adminId: string) {
@@ -44,6 +53,13 @@ export async function createAdminSession(adminId: string) {
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_COOKIE, session, {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    expires: expiresAt,
+    sameSite: "lax",
+    path: "/",
+  });
+  cookieStore.set(HINT_ADMIN, "1", {
+    httpOnly: false,
     secure: process.env.NODE_ENV === "production",
     expires: expiresAt,
     sameSite: "lax",
@@ -60,6 +76,7 @@ export async function getAdminSession() {
 export async function deleteAdminSession() {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_COOKIE);
+  cookieStore.delete(HINT_ADMIN);
 }
 
 /** Sessão intermediária e curta usada entre "senha correta" e "código 2FA confirmado". */

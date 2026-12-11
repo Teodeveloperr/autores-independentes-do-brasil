@@ -101,7 +101,7 @@ gtag('config', '${GOOGLE_ADS_ID}');`}
       <p style={{ flex: "1 1 320px", margin: 0, fontSize: "13px", lineHeight: 1.6 }}>
         Usamos cookies de publicidade do Google para medir o resultado dos nossos anúncios. Eles só são ativados se você
         aceitar. Saiba mais na{" "}
-        <Link href="/politica-de-privacidade" style={{ color: "#002776", fontWeight: 600, textDecoration: "underline" }}>
+        <Link prefetch={false} href="/politica-de-privacidade" style={{ color: "#002776", fontWeight: 600, textDecoration: "underline" }}>
           Política de Privacidade
         </Link>
         .

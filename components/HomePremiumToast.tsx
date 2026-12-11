@@ -53,6 +53,7 @@ export default function HomePremiumToast() {
         Destaque, card no Instagram e 2 horas suas numa Bienal do Livro de 2027.
       </p>
       <Link
+        prefetch={false}
         href="/assinatura"
         style={{ display: "inline-block", background: "#002776", color: "white", fontSize: "13px", fontWeight: 600, padding: "8px 16px", borderRadius: "4px" }}
       >

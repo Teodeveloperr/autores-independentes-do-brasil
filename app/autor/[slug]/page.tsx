@@ -185,7 +185,7 @@ export default async function PerfilPage({ params }: { params: Promise<{ slug: s
                 </div>
               </div>
               {author.videoUrl ? (
-                <video controls playsInline src={author.videoUrl} style={{ width: "400px", height: "100%", minHeight: "200px", objectFit: "cover", borderRadius: "8px", flexShrink: 0 }} />
+                <video controls playsInline preload="none" src={author.videoUrl} style={{ width: "400px", height: "100%", minHeight: "200px", objectFit: "cover", borderRadius: "8px", flexShrink: 0 }} />
               ) : isOwner ? (
                 <div style={{ width: "400px", flexShrink: 0, minHeight: "200px", display: "flex", flexDirection: "column", justifyContent: "center", textAlign: "center", background: "#F6F6F6", borderRadius: "8px", padding: "16px 12px" }}>
                   <div style={{ fontSize: "22px", marginBottom: "6px" }}>🎥</div>

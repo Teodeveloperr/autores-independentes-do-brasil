@@ -45,8 +45,8 @@ export default function HomeHeroCarousel() {
                 Somos um coletivo de escritores que acredita no poder das palavras para transformar o mundo.
               </p>
               <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-                <Link href="/livros" tabIndex={index === 0 ? 0 : -1} style={botaoPrincipal}>NOSSOS LIVROS</Link>
-                <Link href="/coletivo" tabIndex={index === 0 ? 0 : -1} style={botaoSecundario}>O COLETIVO</Link>
+                <Link prefetch={false} href="/livros" tabIndex={index === 0 ? 0 : -1} style={botaoPrincipal}>NOSSOS LIVROS</Link>
+                <Link prefetch={false} href="/coletivo" tabIndex={index === 0 ? 0 : -1} style={botaoSecundario}>O COLETIVO</Link>
               </div>
             </div>
             <div style={{ textAlign: "center" }}>
@@ -66,7 +66,7 @@ export default function HomeHeroCarousel() {
                 Dez categorias, R$ 3.000,00 para cada vencedor e uma cerimônia de premiação na Bienal Internacional do Livro do Rio de Janeiro. Um reconhecimento à literatura brasileira, de novos talentos a nomes consagrados: a sua obra pode estar entre as premiadas.
               </p>
               <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-                <Link href="/premio" tabIndex={index === 1 ? 0 : -1} style={botaoPrincipal}>PARTICIPAR</Link>
+                <Link prefetch={false} href="/premio" tabIndex={index === 1 ? 0 : -1} style={botaoPrincipal}>PARTICIPAR</Link>
                 <a href="/edital-1-premio-literario-autores-do-brasil-2027.pdf" target="_blank" rel="noopener" tabIndex={index === 1 ? 0 : -1} style={botaoSecundario}>LER O EDITAL</a>
               </div>
             </div>

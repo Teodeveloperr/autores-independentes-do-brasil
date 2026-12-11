@@ -4,7 +4,9 @@ import PublicFooter from "@/components/PublicFooter";
 import CounterStats from "@/components/CounterStats";
 import ColetivoCarousel from "@/components/ColetivoCarousel";
 
-export const dynamic = "force-dynamic";
+// Cache de 5 minutos (ISR): a página é gerada uma vez e servida pronta; o admin já chama
+// revalidatePath ao salvar, então mudanças feitas lá aparecem na hora.
+export const revalidate = 300;
 
 export const metadata: Metadata = { title: "O Coletivo" };
 

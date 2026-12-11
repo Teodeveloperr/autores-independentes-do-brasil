@@ -20,7 +20,9 @@ import { prisma } from "@/lib/db";
 import { PLANO_RANK, PLANOS_COM_DESTAQUE, temDestaque } from "@/lib/plans";
 import { LIVRO_VENDAVEL_WHERE } from "@/lib/ebook";
 
-export const dynamic = "force-dynamic";
+// Cache de 5 minutos (ISR): a página é gerada uma vez e servida pronta; o admin já chama
+// revalidatePath ao salvar, então mudanças feitas lá aparecem na hora.
+export const revalidate = 300;
 
 const MESES_ABREV = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
 

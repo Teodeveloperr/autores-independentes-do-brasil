@@ -29,11 +29,11 @@ export default function PublicFooter({
       >
         <p style={{ color: "rgba(255,255,255,0.7)" }}>
           © 2026 Autores Independentes do Brasil. Todos os direitos reservados. ·{" "}
-          <Link href="/termos-de-uso" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <Link prefetch={false} href="/termos-de-uso" style={{ color: "rgba(255,255,255,0.7)" }}>
             Termos de Uso
           </Link>{" "}
           ·{" "}
-          <Link href="/politica-de-privacidade" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <Link prefetch={false} href="/politica-de-privacidade" style={{ color: "rgba(255,255,255,0.7)" }}>
             Política de Privacidade
           </Link>
         </p>
@@ -75,17 +75,17 @@ export default function PublicFooter({
               fontSize: "13px",
             }}
           >
-            <Link href="/" style={{ color: "white" }}>Home</Link>
-            <Link href="/coletivo" style={{ color: "white" }}>O Coletivo</Link>
-            <Link href="/autores" style={{ color: "white" }}>Autores</Link>
-            <Link href="/livros" style={{ color: "white" }}>Livros</Link>
-            <Link href="/eventos" style={{ color: "white" }}>Eventos</Link>
-            <Link href="/blog" style={{ color: "white" }}>Blog</Link>
-            <Link href="/galeria" style={{ color: "white" }}>Galeria</Link>
-            <Link href="/contrato-bienal" style={{ color: "white" }}>Bienal do Rio 2027</Link>
-            {contratoSergipeAberto() && <Link href="/contrato-bienal-sergipe" style={{ color: "white" }}>Bienal de Sergipe 2027</Link>}
-            {contratoPernambucoAberto() && <Link href="/contrato-bienal-pernambuco" style={{ color: "white" }}>Bienal de Pernambuco 2027</Link>}
-            <Link href="/#contato" style={{ color: "white" }}>Contato</Link>
+            <Link prefetch={false} href="/" style={{ color: "white" }}>Home</Link>
+            <Link prefetch={false} href="/coletivo" style={{ color: "white" }}>O Coletivo</Link>
+            <Link prefetch={false} href="/autores" style={{ color: "white" }}>Autores</Link>
+            <Link prefetch={false} href="/livros" style={{ color: "white" }}>Livros</Link>
+            <Link prefetch={false} href="/eventos" style={{ color: "white" }}>Eventos</Link>
+            <Link prefetch={false} href="/blog" style={{ color: "white" }}>Blog</Link>
+            <Link prefetch={false} href="/galeria" style={{ color: "white" }}>Galeria</Link>
+            <Link prefetch={false} href="/contrato-bienal" style={{ color: "white" }}>Bienal do Rio 2027</Link>
+            {contratoSergipeAberto() && <Link prefetch={false} href="/contrato-bienal-sergipe" style={{ color: "white" }}>Bienal de Sergipe 2027</Link>}
+            {contratoPernambucoAberto() && <Link prefetch={false} href="/contrato-bienal-pernambuco" style={{ color: "white" }}>Bienal de Pernambuco 2027</Link>}
+            <Link prefetch={false} href="/#contato" style={{ color: "white" }}>Contato</Link>
           </nav>
         </div>
       </div>
@@ -101,18 +101,18 @@ export default function PublicFooter({
       >
         <p>
           © 2026 Autores Independentes do Brasil. Todos os direitos reservados. ·{" "}
-          <Link href="/termos-de-uso" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <Link prefetch={false} href="/termos-de-uso" style={{ color: "rgba(255,255,255,0.7)" }}>
             Termos de Uso
           </Link>{" "}
           ·{" "}
-          <Link href="/politica-de-privacidade" style={{ color: "rgba(255,255,255,0.7)" }}>
+          <Link prefetch={false} href="/politica-de-privacidade" style={{ color: "rgba(255,255,255,0.7)" }}>
             Política de Privacidade
           </Link>
           {showAdminLink && (
             <>
               {" "}
               ·{" "}
-              <Link href="/admin" style={{ color: "rgba(255,255,255,0.7)" }}>
+              <Link prefetch={false} href="/admin" style={{ color: "rgba(255,255,255,0.7)" }}>
                 Área administrativa
               </Link>
             </>

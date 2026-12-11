@@ -1,7 +1,7 @@
 import InstagramLink, { INSTAGRAM_URL, InstagramGlifo } from "@/components/InstagramIcone";
 import Link from "next/link";
 import Image from "next/image";
-import { getCurrentAuthor, getCurrentAdmin } from "@/lib/auth";
+import HeaderContaLinks from "./ContaLinks";
 import MobileNavPanel from "./MobileNavPanel";
 import NavDropdown from "./NavDropdown";
 import CartBadge from "./CartBadge";
@@ -71,7 +71,9 @@ function categorias(showContato: boolean): { label: string; items: NavItem[] }[]
   ];
 }
 
-export default async function PublicHeader({
+// Sem leitura de sessão aqui: isso deixaria toda página pública sem cache. Os links de painel
+// são decididos no navegador (ContaLinks).
+export default function PublicHeader({
   active,
   showContato = true,
   cta,
@@ -80,15 +82,10 @@ export default async function PublicHeader({
   showContato?: boolean;
   cta?: { href: string; label: string };
 }) {
-  const [author, admin] = await Promise.all([getCurrentAuthor(), getCurrentAdmin()]);
   const resolvedCta = cta ?? { href: "/login", label: "LOGIN/CADASTRO" };
   const cats = categorias(showContato);
-  // Quem já tem conta usa a aba do painel; quem não tem, a página pública.
-  const imprimirHref = author ? "/painel?aba=imprimir" : "/imprimir";
-
+  // O MobileNavPanel troca o link de imprimir e acrescenta os de painel conforme a sessão.
   const utilLinks = [
-    ...(author ? [{ key: "painel", label: "MEU PAINEL", href: "/painel", active: false }] : []),
-    ...(admin ? [{ key: "admin", label: "PAINEL ADMIN", href: "/admin", active: false }] : []),
     { key: "carrinho", label: "🛒 CARRINHO", href: "/carrinho", active: false },
     { key: "instagram", label: "INSTAGRAM", href: INSTAGRAM_URL, active: false, externo: true, icone: <InstagramGlifo tamanho={18} /> },
   ];
@@ -99,7 +96,7 @@ export default async function PublicHeader({
       label: c.label,
       items: c.items.map((item) => ({ key: item.key, label: item.label, href: item.href, active: active === item.key })),
     })),
-    { label: "", items: [{ key: "imprimir", label: "🖨️ IMPRIMIR MEU LIVRO", href: imprimirHref, active: active === "imprimir" }, ...utilLinks] },
+    { label: "", items: [{ key: "imprimir", label: "🖨️ IMPRIMIR MEU LIVRO", href: "/imprimir", active: active === "imprimir" }, ...utilLinks] },
   ];
 
   return (
@@ -144,29 +141,7 @@ export default async function PublicHeader({
         {cats.map((c) => (
           <NavDropdown key={c.label} label={c.label} items={c.items} activeKey={active} />
         ))}
-        <Link
-          href={imprimirHref}
-          style={{
-            border: "2px solid #009B3A",
-            color: active === "imprimir" ? "white" : "#009B3A",
-            background: active === "imprimir" ? "#009B3A" : "white",
-            fontWeight: 700,
-            padding: "5px 12px",
-            borderRadius: "4px",
-          }}
-        >
-          IMPRIMIR MEU LIVRO
-        </Link>
-        {author && (
-          <Link href="/painel" style={{ color: "#009B3A", fontWeight: 600 }}>
-            MEU PAINEL
-          </Link>
-        )}
-        {admin && (
-          <Link href="/admin" style={{ color: "#009B3A", fontWeight: 600 }}>
-            PAINEL ADMIN
-          </Link>
-        )}
+        <HeaderContaLinks imprimirAtivo={active === "imprimir"} />
         <CartBadge style={{ fontWeight: 600 }} />
         <InstagramLink />
       </nav>

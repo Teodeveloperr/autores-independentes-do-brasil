@@ -106,7 +106,7 @@ export default function PerfilView({ author }: { author: AuthorWithRelations }) 
           <p style={{ fontSize: "12px", color: "#666", marginBottom: "14px" }}>Um vídeo curto se apresentando, visível no seu perfil público.</p>
           {video.url ? (
             <>
-              <video controls playsInline src={video.url} style={{ width: "100%", maxWidth: "360px", borderRadius: "8px", display: "block" }} />
+              <video controls playsInline preload="none" src={video.url} style={{ width: "100%", maxWidth: "360px", borderRadius: "8px", display: "block" }} />
               <div style={{ display: "flex", gap: "16px", marginTop: "8px" }}>
                 <label htmlFor="videoInput" style={{ fontSize: "12px", fontWeight: 600, color: "#002776", cursor: "pointer" }}>
                   Trocar vídeo
