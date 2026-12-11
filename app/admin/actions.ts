@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { createAdminSession, deleteAdminSession, createAdminPending2FA, getAdminPending2FA, deleteAdminPending2FA } from "@/lib/session";
 import { requireAdmin } from "@/lib/auth";
 import { excluirOuEncerrarAutor } from "@/lib/authorDeletion";
+import { cancelarAssinaturaAtiva } from "@/app/assinatura/actions";
 import { listarCobrancasRecebidas, buscarCobranca } from "@/lib/asaas";
 import { recalcularAvaliacaoAutor } from "@/lib/reviews";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
@@ -439,6 +440,11 @@ export async function removeAuthor(id: string): Promise<{ error?: string }> {
   if (await autorTemRepasseEbookPendente(id)) {
     return { error: "Este autor tem vendas de e-book com repasse em andamento (cartão leva ~32 dias). Aguarde o repasse sair, ou suspenda a conta em vez de excluir." };
   }
+  // Cancela a cobrança recorrente (Pix Automático, cartão, Mercado Pago) antes de apagar a conta, como na exclusão feita
+  // pela própria autora. Sem isso a autorização continua ativa na Asaas e a pessoa segue sendo cobrada sem conta.
+  const autor = await prisma.author.findUnique({ where: { id } });
+  if (autor) await cancelarAssinaturaAtiva(autor);
+
   // Com leitores ativos, a conta é encerrada (dados pessoais apagados) e os e-books vendidos continuam disponíveis a eles.
   await excluirOuEncerrarAutor(id);
 
