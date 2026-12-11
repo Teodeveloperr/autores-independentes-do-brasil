@@ -419,6 +419,21 @@ export async function adminCreateAuthor(_prev: CreateAuthorState, formData: Form
   return { success: true };
 }
 
+/** Marca um aviso da aba "Avisos" como lido. */
+export async function marcarAvisoLido(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
+  await prisma.avisoAdmin.updateMany({ where: { id, lidoEm: null }, data: { lidoEm: new Date() } });
+  revalidatePath("/admin");
+  return {};
+}
+
+export async function marcarTodosAvisosLidos(): Promise<{ error?: string }> {
+  await requireAdmin();
+  await prisma.avisoAdmin.updateMany({ where: { lidoEm: null }, data: { lidoEm: new Date() } });
+  revalidatePath("/admin");
+  return {};
+}
+
 export async function removeAuthor(id: string): Promise<{ error?: string }> {
   await requireAdmin();
   if (await autorTemRepasseEbookPendente(id)) {

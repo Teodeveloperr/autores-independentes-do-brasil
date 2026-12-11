@@ -27,6 +27,7 @@ import { checkRateLimit } from "@/lib/rateLimit";
 import { CHAT_NOME_ADMIN } from "@/lib/chat";
 import { desconectarMercadoPago as desconectarMercadoPagoLib } from "@/lib/mercadoPagoMarketplace";
 import { excluirOuEncerrarAutor } from "@/lib/authorDeletion";
+import { registrarAvisoAdmin } from "@/lib/avisosAdmin";
 import { ehEbook } from "@/lib/ebook";
 import { apagarEbookDoArmazenamento } from "@/lib/ebookStorage";
 import { ebookTemLeitoresAtivos, autorTemRepasseEbookPendente } from "@/lib/pedidoEbook";
@@ -762,7 +763,23 @@ export async function excluirMinhaConta(): Promise<{ error?: string }> {
   // nada pendurado do lado da Asaas/Mercado Pago.
   await cancelarAssinaturaAtiva(author);
 
-  await excluirOuEncerrarAutor(author.id);
+  // Guarda o que o admin precisa saber antes de a conta sumir (depois não dá mais para consultar).
+  const resumo = [
+    `Nome: ${author.nome}`,
+    `E-mail: ${author.email}`,
+    `Plano: ${author.plano}${author.planoCiclo ? ` (${author.planoCiclo})` : ""}`,
+    `Cadastro em: ${author.createdAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
+    author.asaasPixAutoStatus === "active" || author.asaasSubscriptionStatus === "active" || author.mpSubscriptionStatus === "authorized"
+      ? "Tinha cobrança recorrente ativa: o cancelamento na operadora foi solicitado ao excluir. Confira na Asaas se ficou cancelada."
+      : "Não tinha cobrança recorrente ativa.",
+  ].join("\n");
+
+  const resultado = await excluirOuEncerrarAutor(author.id);
+  await registrarAvisoAdmin({
+    tipo: "conta-excluida",
+    titulo: `Autora excluiu a própria conta: ${author.nome}`,
+    detalhe: `${resumo}\n${resultado === "encerrado" ? "A conta foi ENCERRADA (e-books vendidos continuam com os leitores)." : "A conta foi apagada."}`,
+  });
   await deleteAuthorSession();
   redirect("/");
 }

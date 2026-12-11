@@ -1130,3 +1130,17 @@ model ContratoPernambucoPagamento {
 
   @@index([contratoId])
 }
+
+// Avisos para a equipe no painel admin (aba "Avisos"): pagamento que não achou conta, conta excluída pela própria autora etc.
+// "chave" evita avisar duas vezes sobre o mesmo fato (por exemplo, os eventos RECEIVED e CONFIRMED do mesmo pagamento).
+model AvisoAdmin {
+  id        String    @id @default(cuid())
+  tipo      String // pagamento-sem-registro | cadastro-nao-concluido | conta-excluida
+  titulo    String
+  detalhe   String    @db.Text
+  chave     String?   @unique
+  lidoEm    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+}

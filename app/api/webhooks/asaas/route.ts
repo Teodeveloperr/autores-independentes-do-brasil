@@ -5,6 +5,7 @@ import { sendOrderConfirmationEmail, sendNewSaleEmail, sendNovaCobrancaAssinatur
 import { marcarContratoPago } from "@/lib/contrato/servico";
 import { marcarContratoPago as marcarContratoSergipePago } from "@/lib/contratoSergipe/servico";
 import { cancelarRepasseSergipeEstornado, registrarPagamentoSergipe } from "@/lib/contratoSergipe/repasse";
+import { registrarAvisoAdmin } from "@/lib/avisosAdmin";
 import { marcarContratoPago as marcarContratoPernambucoPago } from "@/lib/contratoPernambuco/servico";
 import { cancelarRepassePernambucoEstornado, registrarPagamentoPernambuco } from "@/lib/contratoPernambuco/repasse";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
@@ -29,6 +30,10 @@ function calcularPlanoParceladoAte(ciclo: string | null): Date | null {
   const ate = new Date();
   ate.setMonth(ate.getMonth() + meses);
   return ate;
+}
+
+function brlAviso(centavos: number): string {
+  return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
 const EVENTOS_PAGO = new Set(["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"]);
@@ -109,6 +114,13 @@ export async function POST(request: NextRequest) {
           const emailEmUso = await prisma.author.findUnique({ where: { email: pendente.email } });
           if (emailEmUso) {
             console.error(`[asaas] PendingSignup ${pendente.id} não pôde virar conta: e-mail ${pendente.email} já está em uso.`);
+            await registrarAvisoAdmin({
+              tipo: "cadastro-nao-concluido",
+              titulo: "Pix Automático ativado, mas a conta não foi criada",
+              detalhe: `${pendente.nome} (${pendente.email}) ativou o Pix Automático do plano ${pendente.planoNome}, mas o e-mail já pertence a outra conta, então o cadastro não virou conta. Confira se a pessoa já tem conta e libere o plano pelo admin.`,
+              chave: `pendente:${pendente.id}`,
+              email: true,
+            });
           } else {
             const novoAuthor = await prisma.author.create({
               data: {
@@ -511,6 +523,13 @@ export async function POST(request: NextRequest) {
       const emailEmUso = await prisma.author.findUnique({ where: { email: pendente.email } });
       if (emailEmUso) {
         console.error(`[asaas] PendingSignup ${pendente.id} não pôde virar conta: e-mail ${pendente.email} já está em uso.`);
+        await registrarAvisoAdmin({
+          tipo: "cadastro-nao-concluido",
+          titulo: "Pagamento recebido, mas a conta não foi criada",
+          detalhe: `O pagamento ${paymentId} (${brlAviso(cobranca.valueCentavos)}) de ${pendente.nome} (${pendente.email}) foi recebido para o plano ${pendente.planoNome}, mas o e-mail já pertence a outra conta, então o cadastro não virou conta. Confira se a pessoa já tem conta e libere o plano pelo admin.`,
+          chave: `pendente:${pendente.id}`,
+          email: true,
+        });
       } else {
         const novoAuthor = await prisma.author.create({
           data: {
@@ -559,6 +578,13 @@ export async function POST(request: NextRequest) {
       const emailEmUso = await prisma.author.findUnique({ where: { email: pendente.email } });
       if (emailEmUso) {
         console.error(`[asaas] PendingSignup ${pendente.id} não pôde virar conta: e-mail ${pendente.email} já está em uso.`);
+        await registrarAvisoAdmin({
+          tipo: "cadastro-nao-concluido",
+          titulo: "Pagamento recebido, mas a conta não foi criada",
+          detalhe: `O pagamento ${paymentId} (${brlAviso(cobranca.valueCentavos)}) de ${pendente.nome} (${pendente.email}) foi recebido para o plano ${pendente.planoNome}, mas o e-mail já pertence a outra conta, então o cadastro não virou conta. Confira se a pessoa já tem conta e libere o plano pelo admin.`,
+          chave: `pendente:${pendente.id}`,
+          email: true,
+        });
       } else {
         const novoAuthor = await prisma.author.create({
           data: {
@@ -607,6 +633,13 @@ export async function POST(request: NextRequest) {
       const emailEmUso = await prisma.author.findUnique({ where: { email: pendente.email } });
       if (emailEmUso) {
         console.error(`[asaas] PendingSignup ${pendente.id} não pôde virar conta: e-mail ${pendente.email} já está em uso.`);
+        await registrarAvisoAdmin({
+          tipo: "cadastro-nao-concluido",
+          titulo: "Pagamento recebido, mas a conta não foi criada",
+          detalhe: `O pagamento ${paymentId} (${brlAviso(cobranca.valueCentavos)}) de ${pendente.nome} (${pendente.email}) foi recebido para o plano ${pendente.planoNome}, mas o e-mail já pertence a outra conta, então o cadastro não virou conta. Confira se a pessoa já tem conta e libere o plano pelo admin.`,
+          chave: `pendente:${pendente.id}`,
+          email: true,
+        });
       } else {
         const novoAuthor = await prisma.author.create({
           data: {
@@ -656,6 +689,13 @@ export async function POST(request: NextRequest) {
     console.error(
       `[asaas] Pagamento ${paymentId} (${evento}, ${cobranca.status}) sem registro correspondente: customer=${cobranca.customer ?? "-"} subscription=${cobranca.subscription ?? "-"} valor=${cobranca.valueCentavos}`
     );
+    await registrarAvisoAdmin({
+      tipo: "pagamento-sem-registro",
+      titulo: "Pagamento recebido na Asaas sem registro no site",
+      detalhe: `Pagamento ${paymentId} (${evento}, ${cobranca.status}) de ${brlAviso(cobranca.valueCentavos)} não encontrou conta, cadastro pendente, contrato nem pedido. Cliente na Asaas: ${cobranca.customer ?? "-"}; assinatura: ${cobranca.subscription ?? "-"}. Procure o cliente na Asaas (ficha do cliente) para saber quem é e, se for assinatura, registre o pagamento em Receita → conferência.`,
+      chave: `pagamento:${paymentId}`,
+      email: true,
+    });
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

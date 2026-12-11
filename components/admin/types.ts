@@ -1,6 +1,6 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
-export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "contratos-pernambuco" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
+export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "contratos-pernambuco" | "avisos" | "ebooks" | "impressao" | "premio" | "leads" | "seguranca" | "configuracoes";
 
 export type CollectiveEvent = Prisma.CollectiveEventGetPayload<Record<string, never>>;
 export type Opportunity = Prisma.OpportunityGetPayload<Record<string, never>>;
@@ -47,5 +47,6 @@ export type PedidoKitAdminRow = Prisma.PedidoKitGetPayload<{
   include: { pagamentos: true; impressao: { select: { numero: true; status: true } } };
 }>;
 
+export type AvisoAdminRow = Prisma.AvisoAdminGetPayload<object>;
 export type LeadEbookRow = Prisma.LeadEbookGetPayload<object>;
 export type InscricaoPremioRow = Prisma.InscricaoPremioGetPayload<{ omit: { pasta: true; token: true; nomesArquivos: true } }>;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { adminLogout } from "@/app/admin/actions";
-import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow } from "./types";
+import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow, AvisoAdminRow } from "./types";
 import AdminPremioView from "./AdminPremioView";
 import AdminLeadsView from "./AdminLeadsView";
 import AdminAgendaView from "./AdminAgendaView";
@@ -20,6 +20,7 @@ import AdminReceitaView from "./AdminReceitaView";
 import AdminContratosView from "./AdminContratosView";
 import AdminContratosSergipeView from "./AdminContratosSergipeView";
 import AdminContratosPernambucoView from "./AdminContratosPernambucoView";
+import AdminAvisosView from "./AdminAvisosView";
 import AdminEbooksView from "./AdminEbooksView";
 import AdminImpressaoView from "./AdminImpressaoView";
 import AdminSegurancaView from "./AdminSegurancaView";
@@ -63,6 +64,7 @@ export default function AdminApp({
   inscricoesPremio,
   leadsEbook,
   convitesArtigo,
+  avisos,
   totpEnabled,
   premiumPlusPixKey,
   premiumPlusPixKeyType,
@@ -91,6 +93,7 @@ export default function AdminApp({
   inscricoesPremio: InscricaoPremioRow[];
   leadsEbook: LeadEbookRow[];
   convitesArtigo: ConviteArtigoRow[];
+  avisos: AvisoAdminRow[];
   pedidosKit: PedidoKitAdminRow[];
   totpEnabled: boolean;
   premiumPlusPixKey: string | null;
@@ -118,6 +121,12 @@ export default function AdminApp({
           PAINEL ADMINISTRATIVO
         </div>
         <button onClick={() => setView("dash")} style={sidebarBtn(view === "dash")}>📊 Visão geral</button>
+        <button onClick={() => setView("avisos")} style={sidebarBtn(view === "avisos")}>
+          🔔 Avisos
+          {avisos.some((a) => !a.lidoEm) && (
+            <span style={{ marginLeft: "auto", background: "#C0392B", color: "white", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{avisos.filter((a) => !a.lidoEm).length}</span>
+          )}
+        </button>
         <button onClick={() => setView("agenda")} style={sidebarBtn(view === "agenda")}>📅 Agenda do Coletivo</button>
         <button onClick={() => setView("oportunidades")} style={sidebarBtn(view === "oportunidades")}>🚀 Oportunidades</button>
         <button onClick={() => setView("galeria")} style={sidebarBtn(view === "galeria")}>🖼️ Galeria do Coletivo</button>
@@ -283,6 +292,7 @@ export default function AdminApp({
           {view === "impressao" && <AdminImpressaoView pedidosImpressao={pedidosImpressao} pedidosKit={pedidosKit} />}
           {view === "premio" && <AdminPremioView inscricoes={inscricoesPremio} />}
           {view === "leads" && <AdminLeadsView leads={leadsEbook} />}
+          {view === "avisos" && <AdminAvisosView avisos={avisos} />}
           {view === "seguranca" && <AdminSegurancaView totpEnabled={totpEnabled} />}
           {view === "configuracoes" && <AdminConfiguracoesView premiumPlusPixKey={premiumPlusPixKey} premiumPlusPixKeyType={premiumPlusPixKeyType} />}
         </div>

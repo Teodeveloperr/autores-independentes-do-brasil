@@ -63,6 +63,16 @@ Cadastre **um** webhook em Asaas → Integrações → Webhooks:
 - **Eventos**: marque **todos** os que estão na tabela de [fluxos-de-dinheiro.md](fluxos-de-dinheiro.md#7-eventos-da-asaas-que-o-sistema-trata).
   Sem `PAYMENT_REFUNDED` e `PAYMENT_CHARGEBACK_REQUESTED`, **estornos não revogam o e-book**.
 
+### Avisos para a equipe (aba "Avisos" do admin)
+
+O site grava avisos em `AvisoAdmin` (`lib/avisosAdmin.ts`) e a aba **🔔 Avisos** do admin mostra os não lidos com contador vermelho:
+
+- **Pagamento sem registro** (e-mail + painel): a Asaas avisou um pagamento que não achou conta, cadastro pendente, contrato nem pedido. O aviso traz o código `pay_...` e o cliente na Asaas.
+- **Cadastro não concluído** (e-mail + painel): pagamento ou Pix Automático ativado, mas o e-mail já pertence a outra conta e o cadastro não virou conta.
+- **Conta excluída** (só painel): a própria autora excluiu a conta pelo painel; o aviso guarda nome, e-mail, plano e se havia cobrança recorrente ativa.
+
+O e-mail vai para `EMAIL_CONTATO`. Cada fato avisa uma vez só (campo `chave`). Exclusões feitas pelo admin não geram aviso.
+
 ## O que fazer quando...
 
 | Situação | O que fazer |

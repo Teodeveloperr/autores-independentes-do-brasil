@@ -890,3 +890,19 @@ export async function sendArtigoColaboradorAvisoEmail(info: { titulo: string; no
     `,
   });
 }
+
+/** Aviso interno para a equipe (EMAIL_CONTATO): algo que precisa de atenção no painel admin. */
+export async function sendAvisoAdminEmail(titulo: string, detalhe: string) {
+  await enviarEOuFalhar({
+    from: EMAIL_FROM,
+    to: EMAIL_CONTATO,
+    subject: `[Aviso] ${titulo}`.slice(0, 200),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #262626;">
+        <h2 style="color: #002776;">${escaparHtml(titulo)}</h2>
+        <p style="white-space: pre-wrap; background:#F6F6F6; padding:12px; border-radius:8px;">${escaparHtml(detalhe)}</p>
+        <p style="font-size: 13px; color: #666;">Este aviso também fica na aba "Avisos" do painel admin: <a href="${SITE_URL}/admin">${SITE_URL}/admin</a></p>
+      </div>
+    `,
+  });
+}
