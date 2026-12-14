@@ -173,6 +173,7 @@ export default function InscricaoPremioNacionalForm() {
             <input
               id="pn-manuscrito"
               type="file"
+              className="arquivo-premio"
               accept={PREMIO_NACIONAL_MANUSCRITO.extensoes.map((x) => `.${x}`).join(",")}
               onChange={(ev) => {
                 const f = ev.target.files?.[0];
