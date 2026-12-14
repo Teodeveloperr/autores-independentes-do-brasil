@@ -993,6 +993,61 @@ model InscricaoPremio {
   @@index([pagamentoStatus])
 }
 
+// Inscrição no 1º Prêmio de Literatura Nacional Independente – 2027 (Edital nº 01/2027, formulário em /premio-nacional).
+// Prêmio separado do InscricaoPremio. A inscrição só é efetivada com o pagamento confirmado (Asaas). O manuscrito fica no
+// armazenamento privado (pasta premio-nacional/<pasta>/) até PREMIO_NACIONAL_ARQUIVOS_ATE e chega à organização por e-mail.
+model InscricaoPremioNacional {
+  id            String   @id @default(cuid())
+  numero        Int      @default(autoincrement())
+  nome          String
+  nomeArtistico String
+  email         String
+  telefone      String
+  cidade        String
+  uf            String
+  titulo        String
+  genero        String
+  sinopse       String   @db.Text
+  biografia     String   @db.Text
+  coautoria     Boolean  @default(false)
+  coautores     String?
+  pasta         String   @unique
+  createdAt     DateTime @default(now())
+
+  // Manuscrito: nome original, tamanho, contagem de caracteres (com espaços; null = não foi possível contar) e SHA-256 do arquivo
+  // (prova de que o conteúdo recebido não mudou). "conferirManual" = a organização precisa conferir a extensão à mão.
+  manuscritoNome    String
+  manuscritoBytes   Int
+  manuscritoSha256  String?
+  caracteres        Int?
+  conferirManual    Boolean @default(false)
+  conferirMotivo    String?
+
+  // Declarações aceitas (autoria e ineditismo, coautores, regulamento, uso de dados), com data, IP e a versão do texto.
+  aceites Json
+
+  // Pagamento da taxa: "pix" ou "cartao", pela plataforma (Asaas). aguardando | pago | cancelado | estornado.
+  formaPagamento         String
+  pagamentoStatus        String    @default("aguardando")
+  token                  String?   @unique
+  asaasPaymentId         String?   @unique
+  asaasInvoiceUrl        String?
+  valorCentavos          Int?
+  valorLiquidoCentavos   Int?
+  pagoEm                 DateTime?
+  disponivelEm           DateTime?
+  emailPagoEnviadoEm     DateTime?
+  // Repasse de 90% ao Instituto: pendente | processando | transferido | erro | cancelado
+  repasseStatus          String?
+  repasseValorCentavos   Int?
+  repasseAsaasTransferId String?
+  repasseEm              DateTime?
+  repasseErro            String?
+
+  @@index([createdAt])
+  @@index([pagamentoStatus])
+}
+
 // Quem pediu o download de um e-book gratuito (pop-up do blog): nome, e-mail e WhatsApp, com o aceite
 // do contato. Uma linha por pessoa e e-book: pedir de novo atualiza os dados e soma em "downloads".
 model LeadEbook {

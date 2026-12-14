@@ -6,6 +6,7 @@ import { processarRepasseKit, processarRepasseParceiro } from "@/lib/repasseParc
 import { repassarPagamentosSergipeDisponiveis } from "@/lib/contratoSergipe/repasse";
 import { repassarPagamentosPernambucoDisponiveis } from "@/lib/contratoPernambuco/repasse";
 import { cancelarInscricoesPremioAbandonadas, repassarInscricoesPremioDisponiveis } from "@/lib/premioPagamento";
+import { cancelarInscricoesPremioNacionalAbandonadas, repassarInscricoesPremioNacionalDisponiveis } from "@/lib/premioNacionalPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
 import { sendPlanoParceladoVencendoEmail } from "@/lib/email";
@@ -97,6 +98,8 @@ export async function GET(request: Request) {
   // fica disponível na Asaas (cartão: cerca de 32 dias). E cobranças abandonadas são canceladas.
   const repassesPremio = await repassarInscricoesPremioDisponiveis();
   const inscricoesPremioCanceladas = await cancelarInscricoesPremioAbandonadas();
+  const repassesPremioNacional = await repassarInscricoesPremioNacionalDisponiveis();
+  const inscricoesPremioNacionalCanceladas = await cancelarInscricoesPremioNacionalAbandonadas();
 
   // Pedidos criados no checkout mas nunca pagos (a pessoa desistiu antes de concluir o
   // pagamento) — cancela a cobrança de verdade na Asaas (senão a fatura continua válida e
@@ -229,6 +232,9 @@ export async function GET(request: Request) {
     repassesPremioProcessados: repassesPremio.processados,
     repassesPremioLiberados: repassesPremio.liberados,
     inscricoesPremioCanceladas,
+    repassesPremioNacionalProcessados: repassesPremioNacional.processados,
+    repassesPremioNacionalLiberados: repassesPremioNacional.liberados,
+    inscricoesPremioNacionalCanceladas,
     pedidosCancelados,
     cadastrosPendentesLimpos: cadastrosAbandonados.length,
     planosAdminVencidos: planosAdminVencidos.length,

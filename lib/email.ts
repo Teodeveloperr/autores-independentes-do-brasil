@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { brl } from "@/lib/format";
 import { formatarReais, type ResultadoPreco } from "@/lib/precoImpressao";
 import { PREMIO_WHATSAPP_ESTORNO } from "@/lib/premio";
+import { PREMIO_NACIONAL_LINK_DIAS, PREMIO_NACIONAL_WHATSAPP } from "@/lib/premioNacional";
 import { URL_RASTREIO_CORREIOS, ehCodigoCorreios } from "@/lib/rastreio";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -868,6 +869,85 @@ export async function sendInscricaoPremioParticipanteEmail(
           A organização entrará em contato se precisar de algum documento complementar.
         </p>`
         }
+      </div>
+    `,
+  });
+}
+
+export type InscricaoPremioNacionalEmailInfo = {
+  destino: string;
+  copia?: string;
+  numero: number;
+  nome: string;
+  nomeArtistico: string;
+  email: string;
+  telefone: string;
+  cidade: string;
+  uf: string;
+  titulo: string;
+  genero: string;
+  sinopse: string;
+  biografia: string;
+  coautores: string | null;
+  manuscrito: { nomeOriginal: string; tamanho: string; url: string; sha256: string | null; caracteres: number | null };
+  /** Preenchido quando a contagem de caracteres precisa de conferência manual. */
+  conferir: string | null;
+  pagamento: { forma: "pix" | "cartao"; valor: string; confirmadoEm: string };
+};
+
+/** Inscrição no 1º Prêmio de Literatura Nacional Independente – 2027: chega à organização, já paga, com o link do manuscrito. */
+export async function sendInscricaoPremioNacionalEquipeEmail(info: InscricaoPremioNacionalEmailInfo) {
+  await enviarEOuFalhar({
+    from: EMAIL_FROM,
+    to: [...new Set([info.destino, info.copia].filter((e): e is string => !!e))],
+    replyTo: info.email,
+    subject: `[Prêmio Nacional 2027] Inscrição PAGA nº ${info.numero}: ${info.titulo}${info.conferir ? " (CONFERIR)" : ""}`.slice(0, 200),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; color: #262626;">
+        <h2 style="color: #002776;">Nova inscrição no 1º Prêmio de Literatura Nacional Independente (Edital nº 01/2027)</h2>
+        ${
+          info.conferir
+            ? `<p style="background: #FFF4E5; border-left: 4px solid #E69500; padding: 10px 14px; font-size: 14px;"><b>Conferir à mão:</b> ${escaparHtml(info.conferir)}</p>`
+            : ""
+        }
+        ${tabelaEspecificacoes([
+          ["Inscrição nº", String(info.numero)],
+          ["Nome completo", info.nome],
+          ["Nome artístico", info.nomeArtistico],
+          ["E-mail", info.email],
+          ["Telefone/WhatsApp", info.telefone],
+          ["Cidade/UF", `${info.cidade}/${info.uf}`],
+          ["Título da obra", info.titulo],
+          ["Gênero", info.genero],
+          ["Coautoria", info.coautores ? `Sim: ${info.coautores}` : "Não"],
+          ["Caracteres (com espaços)", info.manuscrito.caracteres != null ? info.manuscrito.caracteres.toLocaleString("pt-BR") : "não foi possível contar"],
+          ["Pagamento da taxa", `PAGO pela plataforma (${info.pagamento.forma === "pix" ? "Pix" : "cartão de crédito"}, ${info.pagamento.valor}), confirmado em ${info.pagamento.confirmadoEm}. 90% do valor pago é repassado ao Instituto por Pix.`],
+        ])}
+        <h3 style="color: #002776; margin-top: 24px;">Manuscrito</h3>
+        <p><b>Baixar:</b> <a href="${info.manuscrito.url}">${escaparHtml(info.manuscrito.nomeOriginal)}</a> (${escaparHtml(info.manuscrito.tamanho)})</p>
+        ${info.manuscrito.sha256 ? `<p style="font-size: 12px; color: #666;">SHA-256 do arquivo recebido: ${escaparHtml(info.manuscrito.sha256)}</p>` : ""}
+        <h3 style="color: #002776; margin-top: 24px;">Sinopse</h3>
+        <p style="font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${escaparHtml(info.sinopse)}</p>
+        <h3 style="color: #002776; margin-top: 24px;">Apresentação biográfica</h3>
+        <p style="font-size: 14px; line-height: 1.6; white-space: pre-wrap;">${escaparHtml(info.biografia)}</p>
+        <p style="font-size: 13px; color: #666;">O link do manuscrito não pede login e vale por ${PREMIO_NACIONAL_LINK_DIAS} dias; o arquivo fica guardado até o fim do prazo de recursos e o painel admin gera links novos. As declarações de autoria, ineditismo e aceite do regulamento ficam registradas com data e IP. Responder a este e-mail fala direto com o participante.</p>
+      </div>
+    `,
+  });
+}
+
+/** Confirmação para o participante do Prêmio Nacional: inscrição recebida e paga. */
+export async function sendInscricaoPremioNacionalParticipanteEmail(to: string, info: { nome: string; titulo: string; numero: number }) {
+  await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: "Recebemos a sua inscrição no 1º Prêmio de Literatura Nacional Independente",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; color: #262626;">
+        <h1 style="color: #002776; font-size: 22px;">Inscrição recebida</h1>
+        <p style="font-size: 15px; line-height: 1.6;">Olá, ${escaparHtml(info.nome)}. Recebemos a inscrição nº <b>${info.numero}</b> da obra <b>${escaparHtml(info.titulo)}</b> no 1º Prêmio de Literatura Nacional Independente, e o <b>pagamento da taxa foi confirmado</b> pela plataforma.</p>
+        <p style="font-size: 15px; line-height: 1.6;">O manuscrito segue para a comissão julgadora. O resultado final está previsto para 07/04/2027 e será divulgado pelos canais oficiais do Autores Independentes do Brasil. A organização entrará em contato se precisar de algum documento ou esclarecimento.</p>
+        <p style="font-size: 13px; line-height: 1.6; color: #666;">Precisa pedir estorno ou tirar uma dúvida? Fale com a organização pelo WhatsApp ${PREMIO_NACIONAL_WHATSAPP}.</p>
       </div>
     `,
   });

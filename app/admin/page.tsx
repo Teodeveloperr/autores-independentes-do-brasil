@@ -45,6 +45,7 @@ export default async function AdminPage() {
     pedidosImpressao,
     pedidosKit,
     inscricoesPremio,
+    inscricoesPremioNacional,
     leadsEbook,
     convitesArtigo,
     avisosAdmin,
@@ -118,6 +119,7 @@ export default async function AdminPage() {
       include: { pagamentos: { orderBy: { createdAt: "asc" } }, impressao: { select: { numero: true, status: true } } },
     }),
     prisma.inscricaoPremio.findMany({ orderBy: { createdAt: "desc" }, omit: { pasta: true, token: true, nomesArquivos: true } }),
+    prisma.inscricaoPremioNacional.findMany({ orderBy: { createdAt: "desc" }, omit: { pasta: true, token: true, aceites: true } }),
     prisma.leadEbook.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.conviteArtigo.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.avisoAdmin.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
@@ -146,6 +148,7 @@ export default async function AdminPage() {
       pedidosImpressao={pedidosImpressao}
       pedidosKit={pedidosKit}
       inscricoesPremio={inscricoesPremio}
+      inscricoesPremioNacional={inscricoesPremioNacional}
       leadsEbook={leadsEbook}
       convitesArtigo={convitesArtigo}
       avisos={avisosAdmin}

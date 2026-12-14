@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { limparArquivosPremio } from "@/lib/premioPagamento";
+import { limparArquivosPremioNacional } from "@/lib/premioNacionalPagamento";
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -36,5 +37,14 @@ export async function GET(request: Request) {
     console.error("[cron] Falha ao limpar os arquivos do prêmio:", err);
   }
 
-  return NextResponse.json({ deleted: result.count, limitadorLimpo, codigosSenhaLimpos, premioArquivosApagados });
+  // Manuscritos do Prêmio de Literatura Nacional Independente: ficam até depois do resultado e dos recursos (PREMIO_NACIONAL_ARQUIVOS_ATE);
+  // só envios abandonados e inscrições nunca pagas saem antes.
+  let premioNacionalArquivosApagados = 0;
+  try {
+    premioNacionalArquivosApagados = await limparArquivosPremioNacional();
+  } catch (err) {
+    console.error("[cron] Falha ao limpar os manuscritos do prêmio nacional:", err);
+  }
+
+  return NextResponse.json({ deleted: result.count, limitadorLimpo, codigosSenhaLimpos, premioArquivosApagados, premioNacionalArquivosApagados });
 }

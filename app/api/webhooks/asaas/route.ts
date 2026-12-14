@@ -10,6 +10,7 @@ import { marcarContratoPago as marcarContratoPernambucoPago } from "@/lib/contra
 import { cancelarRepassePernambucoEstornado, registrarPagamentoPernambuco } from "@/lib/contratoPernambuco/repasse";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
+import { marcarInscricaoPremioNacionalEstornada, registrarPagamentoPremioNacional } from "@/lib/premioNacionalPagamento";
 import { ehEbook } from "@/lib/ebook";
 import { entregarEbooksDoPedido, repassarEbooksDisponiveis, revogarEbooksDoPedido } from "@/lib/pedidoEbook";
 import { valorParceiroPremiumPlusCentavos, CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
@@ -242,6 +243,10 @@ export async function POST(request: NextRequest) {
     if (await prisma.inscricaoPremio.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    // E para a taxa do Prêmio de Literatura Nacional Independente.
+    if (await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
     // Parcela futura de uma compra parcelada atrasar não revoga acesso — a cobrança já foi
     // "vendida" por inteiro, é assunto entre o autor, o banco e a Asaas, não motivo pra
     // derrubar o autor pro Iniciante (diferente de uma assinatura recorrente de verdade).
@@ -299,6 +304,11 @@ export async function POST(request: NextRequest) {
     const inscricaoEstornada = await prisma.inscricaoPremio.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } });
     if (inscricaoEstornada) {
       await marcarInscricaoPremioEstornada(inscricaoEstornada.id, evento);
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
+    const inscricaoNacionalEstornada = await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } });
+    if (inscricaoNacionalEstornada) {
+      await marcarInscricaoPremioNacionalEstornada(inscricaoNacionalEstornada.id, evento);
       return NextResponse.json({ received: true }, { status: 200 });
     }
     if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
@@ -397,6 +407,13 @@ export async function POST(request: NextRequest) {
   const inscricaoPremio = await prisma.inscricaoPremio.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
   if (inscricaoPremio) {
     await registrarPagamentoPremio(inscricaoPremio.id, cobranca, evento);
+    return NextResponse.json({ received: true }, { status: 200 });
+  }
+
+  // Taxa de inscrição do Prêmio de Literatura Nacional Independente: mesmo tratamento, em tabela própria.
+  const inscricaoPremioNacional = await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
+  if (inscricaoPremioNacional) {
+    await registrarPagamentoPremioNacional(inscricaoPremioNacional.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

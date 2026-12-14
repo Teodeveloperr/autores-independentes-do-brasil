@@ -185,6 +185,24 @@ Ficha + arquivos + CPF ─► inscrição "aguardando" + cobrança PIX ou CREDIT
 - No admin (**Prêmio literário**) cada inscrição mostra a forma, o pagamento e o estado do repasse; o contador conta só as efetivas
   (pagas pela plataforma, mais as antigas com comprovante).
 
+## 6.2. Taxa de inscrição do Prêmio de Literatura Nacional Independente
+
+Prêmio **separado** do 6.1, com formulário próprio em `/premio-nacional` (Edital nº 01/2027). A taxa é de **R$ 99,00 por manuscrito**
+(`PREMIO_NACIONAL_VALOR_CENTAVOS` em `lib/premioNacional.ts`), paga só pela plataforma (Pix ou cartão à vista, Asaas), com o mesmo desenho
+do 6.1: inscrição "aguardando" → webhook → "pago" (e-mail à organização com o link do manuscrito e à pessoa) → repasse de **90%** do valor
+pago (R$ 89,10) por Pix ao Instituto (mesma chave e variáveis `PREMIO_PIX_CHAVE` / `PREMIO_PIX_TIPO`) e 10% (R$ 9,90) para a plataforma.
+Código: `app/premio-nacional/actions.ts`, `lib/premioNacionalPagamento.ts`, tabela `InscricaoPremioNacional` (todas as inscrições já nascem na regra 90/10).
+
+- **Prazo**: abre 14/12/2026 e encerra 23/03/2027 às 23h59 (Brasília), conferido no servidor em cada envio (`situacaoInscricoesPremioNacional`).
+- **Extensão do manuscrito** (120 mil a 600 mil caracteres, **com espaços**): contada no servidor ANTES do pagamento (DOCX exato; PDF aproximado,
+  com 5% de margem). Fora do limite = **recusa** (`PREMIO_NACIONAL_FORA_DO_LIMITE`, trocável para "conferir"). Sem como contar (PDF sem
+  texto, arquivo ilegível, leitura demorou mais de 25 s) = a inscrição segue marcada **"Conferir"** no admin e no e-mail.
+- **Manuscrito**: vai por e-mail à organização (link assinado de 90 dias, `PREMIO_NACIONAL_EMAIL_DESTINO` / `PREMIO_NACIONAL_EMAIL_COPIA`),
+  fica no armazenamento privado (`premio-nacional/<pasta>/`) até **31/07/2027** (`PREMIO_NACIONAL_ARQUIVOS_ATE`) e o admin gera links novos.
+  Guardamos o SHA-256 do arquivo e as declarações aceitas (com data, IP e versão do texto, campo `aceites`).
+- **Desistência, estorno e chargeback**: iguais ao 6.1 (cron cancela cobrança "aguardando" após 3 dias; estorno marca "estornado" e cancela o repasse pendente).
+- No admin: aba **Prêmio Nacional 2027**.
+
 ## 7. Eventos da Asaas que o sistema trata
 
 Todos precisam estar **marcados no webhook** (Asaas → Integrações → Webhooks):

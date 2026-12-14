@@ -14,6 +14,8 @@ import { recalcularAvaliacaoAutor } from "@/lib/reviews";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { gerarSegredoTotp, gerarOtpauthUri, verificarCodigoTotp, gerarCodigosBackup } from "@/lib/totp";
 import { criarLinkRedefinicaoSenha } from "@/lib/passwordReset";
+import { caminhoDoManuscrito } from "@/lib/premioNacionalPagamento";
+import { linkManuscritoPremioNacional } from "@/lib/premioNacionalLinks";
 import { sendAccountCreatedEmail, sendPedidoImpressaoEquipeEmail } from "@/lib/email";
 import { liberarAcessoEbook, revogarAcessoEbook, enviarEmailAcessoLiberado } from "@/lib/leitorAcesso";
 import { autorTemRepasseEbookPendente } from "@/lib/pedidoEbook";
@@ -1151,4 +1153,15 @@ export async function reenviarEmailPedidoImpressao(id: string): Promise<{ error?
     return { error: "Não foi possível enviar o e-mail agora. Tente de novo em instantes." };
   }
   return {};
+}
+
+/** Link novo (válido por 90 dias) para baixar o manuscrito de uma inscrição paga do Prêmio de Literatura Nacional Independente. */
+export async function gerarLinkManuscritoPremioNacional(id: string): Promise<{ url?: string; error?: string }> {
+  await requireAdmin();
+  const insc = await prisma.inscricaoPremioNacional.findUnique({ where: { id }, select: { pasta: true, manuscritoNome: true, pagamentoStatus: true } });
+  if (!insc) return { error: "Inscrição não encontrada." };
+  if (insc.pagamentoStatus !== "pago") return { error: "Só as inscrições pagas têm o manuscrito liberado." };
+  const caminho = caminhoDoManuscrito(insc);
+  if (!caminho) return { error: "Manuscrito não encontrado." };
+  return { url: linkManuscritoPremioNacional(caminho) };
 }

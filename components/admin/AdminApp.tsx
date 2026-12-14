@@ -4,8 +4,9 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { adminLogout } from "@/app/admin/actions";
-import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, LeadEbookRow, ConviteArtigoRow, AvisoAdminRow } from "./types";
+import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, InscricaoPremioNacionalRow, LeadEbookRow, ConviteArtigoRow, AvisoAdminRow } from "./types";
 import AdminPremioView from "./AdminPremioView";
+import AdminPremioNacionalView from "./AdminPremioNacionalView";
 import AdminLeadsView from "./AdminLeadsView";
 import AdminAgendaView from "./AdminAgendaView";
 import AdminOportunidadesView from "./AdminOportunidadesView";
@@ -62,6 +63,7 @@ export default function AdminApp({
   pedidosImpressao,
   pedidosKit,
   inscricoesPremio,
+  inscricoesPremioNacional,
   leadsEbook,
   convitesArtigo,
   avisos,
@@ -91,6 +93,7 @@ export default function AdminApp({
   ebooks: EbookAdminRow[];
   pedidosImpressao: PedidoImpressaoAdminRow[];
   inscricoesPremio: InscricaoPremioRow[];
+  inscricoesPremioNacional: InscricaoPremioNacionalRow[];
   leadsEbook: LeadEbookRow[];
   convitesArtigo: ConviteArtigoRow[];
   avisos: AvisoAdminRow[];
@@ -110,6 +113,7 @@ export default function AdminApp({
 
   // Só as inscrições efetivas (Pix com comprovante ou cartão pago) entram na contagem do menu.
   const inscricoesEfetivasPremio = inscricoesPremio.filter((i) => i.pagamentoStatus === "comprovante" || i.pagamentoStatus === "pago").length;
+  const inscricoesEfetivasPremioNacional = inscricoesPremioNacional.filter((i) => i.pagamentoStatus === "pago").length;
 
   return (
     <div className="app-shell" style={{ display: "flex", minHeight: "100vh", background: "#F6F6F6" }}>
@@ -156,6 +160,12 @@ export default function AdminApp({
           🏆 Prêmio literário
           {inscricoesEfetivasPremio > 0 && (
             <span style={{ marginLeft: "auto", background: "#FFDF00", color: "#002776", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{inscricoesEfetivasPremio}</span>
+          )}
+        </button>
+        <button onClick={() => setView("premio-nacional")} style={sidebarBtn(view === "premio-nacional")}>
+          📚 Prêmio Nacional 2027
+          {inscricoesEfetivasPremioNacional > 0 && (
+            <span style={{ marginLeft: "auto", background: "#FFDF00", color: "#002776", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{inscricoesEfetivasPremioNacional}</span>
           )}
         </button>
         <button onClick={() => setView("leads")} style={sidebarBtn(view === "leads")}>
@@ -291,6 +301,7 @@ export default function AdminApp({
           {view === "ebooks" && <AdminEbooksView acessos={acessosEbook} ebooks={ebooks} />}
           {view === "impressao" && <AdminImpressaoView pedidosImpressao={pedidosImpressao} pedidosKit={pedidosKit} />}
           {view === "premio" && <AdminPremioView inscricoes={inscricoesPremio} />}
+          {view === "premio-nacional" && <AdminPremioNacionalView inscricoes={inscricoesPremioNacional} />}
           {view === "leads" && <AdminLeadsView leads={leadsEbook} />}
           {view === "avisos" && <AdminAvisosView avisos={avisos} />}
           {view === "seguranca" && <AdminSegurancaView totpEnabled={totpEnabled} />}

@@ -24,6 +24,7 @@ type NavKey =
   | "bienal-pernambuco"
   | "imprimir"
   | "premio"
+  | "premio-nacional"
   | "talkshow"
   | "contato";
 
@@ -91,7 +92,7 @@ export default function PublicHeader({
   ];
 
   const mobileGroups = [
-    { label: "", items: [{ key: "home", label: "INÍCIO", href: "/", active: active === "home" }] },
+    { label: "", items: [{ key: "home", label: "INÍCIO", href: "/", active: active === "home" }, { key: "premio-nacional", label: "PRÊMIO AUTORES INDEPENDENTES", href: "/premio-nacional", active: active === "premio-nacional" }] },
     ...cats.map((c) => ({
       label: c.label,
       items: c.items.map((item) => ({ key: item.key, label: item.label, href: item.href, active: active === item.key })),
@@ -137,6 +138,9 @@ export default function PublicHeader({
       >
         <Link href="/" style={{ color: active === "home" ? "#009B3A" : "#262626", fontWeight: active === "home" ? 600 : 500 }}>
           INÍCIO
+        </Link>
+        <Link href="/premio-nacional" style={{ color: active === "premio-nacional" ? "#009B3A" : "#262626", fontWeight: active === "premio-nacional" ? 600 : 500 }}>
+          PRÊMIO AUTORES INDEPENDENTES
         </Link>
         {cats.map((c) => (
           <NavDropdown key={c.label} label={c.label} items={c.items} activeKey={active} />
