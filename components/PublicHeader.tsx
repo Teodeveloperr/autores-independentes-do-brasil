@@ -52,6 +52,7 @@ function categorias(showContato: boolean): { label: string; items: NavItem[] }[]
         // A aba de Pernambuco só aparece quando o contrato abre ao público (variável CONTRATO_PERNAMBUCO_ABERTO).
         ...(contratoPernambucoAberto() ? [{ key: "bienal-pernambuco" as const, label: "Bienal de Pernambuco 2027", href: "/contrato-bienal-pernambuco" }] : []),
         { key: "premio", label: "Prêmio", href: "/premio" },
+        { key: "premio-nacional", label: "Prêmio Nacional Independente", href: "/premio-nacional" },
       ],
     },
     {
@@ -92,7 +93,7 @@ export default function PublicHeader({
   ];
 
   const mobileGroups = [
-    { label: "", items: [{ key: "home", label: "INÍCIO", href: "/", active: active === "home" }, { key: "premio-nacional", label: "PRÊMIO AUTORES INDEPENDENTES", href: "/premio-nacional", active: active === "premio-nacional" }] },
+    { label: "", items: [{ key: "home", label: "INÍCIO", href: "/", active: active === "home" }] },
     ...cats.map((c) => ({
       label: c.label,
       items: c.items.map((item) => ({ key: item.key, label: item.label, href: item.href, active: active === item.key })),
@@ -138,9 +139,6 @@ export default function PublicHeader({
       >
         <Link href="/" style={{ color: active === "home" ? "#009B3A" : "#262626", fontWeight: active === "home" ? 600 : 500 }}>
           INÍCIO
-        </Link>
-        <Link href="/premio-nacional" style={{ color: active === "premio-nacional" ? "#009B3A" : "#262626", fontWeight: active === "premio-nacional" ? 600 : 500 }}>
-          PRÊMIO AUTORES INDEPENDENTES
         </Link>
         {cats.map((c) => (
           <NavDropdown key={c.label} label={c.label} items={c.items} activeKey={active} />
