@@ -51,8 +51,8 @@ function categorias(showContato: boolean): { label: string; items: NavItem[] }[]
         ...(contratoSergipeAberto() ? [{ key: "bienal-sergipe" as const, label: "Bienal de Sergipe 2027", href: "/contrato-bienal-sergipe" }] : []),
         // A aba de Pernambuco só aparece quando o contrato abre ao público (variável CONTRATO_PERNAMBUCO_ABERTO).
         ...(contratoPernambucoAberto() ? [{ key: "bienal-pernambuco" as const, label: "Bienal de Pernambuco 2027", href: "/contrato-bienal-pernambuco" }] : []),
-        { key: "premio", label: "Prêmio", href: "/premio" },
-        { key: "premio-nacional", label: "Prêmio Nacional Independente", href: "/premio-nacional" },
+        { key: "premio", label: "1º Prêmio de Literatura", href: "/premio" },
+        { key: "premio-nacional", label: "1º Prêmio Autor Independente", href: "/premio-nacional" },
       ],
     },
     {
