@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CAPACIDADE_BLOCO,
+  CAPACIDADE_DIA,
   DIAS_BIENAL,
   DURACAO_BLOCO_HORAS,
   HORA_DIA_INTEIRO,
@@ -109,14 +110,16 @@ export default function GradeLancamento({
 }
 
 /**
- * Pacotes Standard e Single: escolha dos dias de presença (3 e 2 dias). Sem limite de vagas por dia.
+ * Pacotes Standard e Single: escolha dos dias de presença (3 e 2 dias). Até 4 autores por dia.
  */
 export function SelecaoDias({
   quantidade,
+  ocupacao,
   selecionados,
   onChange,
 }: {
   quantidade: number;
+  ocupacao: Record<string, number>;
   selecionados: HorarioEscolhido[];
   onChange: (dias: HorarioEscolhido[]) => void;
 }) {
@@ -145,11 +148,14 @@ export function SelecaoDias({
         {DIAS_BIENAL.map((dia) => {
           const { semana, data } = rotuloDia(dia);
           const marcado = escolhidos.has(dia);
-          const bloqueado = !marcado && completo;
+          const vagas = CAPACIDADE_DIA - (ocupacao[chaveHorario({ dia, horaInicio: HORA_DIA_INTEIRO })] ?? 0);
+          const lotado = vagas <= 0 && !marcado;
+          const bloqueado = lotado || (!marcado && completo);
           return (
             <button key={dia} type="button" disabled={bloqueado} aria-pressed={marcado} onClick={() => alternar(dia)} style={{ ...chip(marcado, bloqueado), textTransform: "capitalize" }}>
               <div>{semana}</div>
               <div style={{ fontSize: "12px", fontWeight: 400, opacity: 0.9 }}>{data}</div>
+              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85, textTransform: "none" }}>{marcado ? "Escolhido" : lotado ? "Lotado" : `${vagas} ${vagas === 1 ? "vaga" : "vagas"}`}</div>
             </button>
           );
         })}

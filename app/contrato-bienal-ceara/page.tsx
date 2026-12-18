@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import PublicHeader from "@/components/PublicHeader";
 import PublicFooter from "@/components/PublicFooter";
 import ContratoCearaWizard from "@/components/contratoCeara/ContratoCearaWizard";
+import { carregarOcupacao } from "@/lib/contratoCeara/agenda";
 import { getCurrentAuthor } from "@/lib/auth";
 import { WHATSAPP_NEGOCIADO_EXIBIDO, WHATSAPP_NEGOCIADO_URL, contratoCearaAberto } from "@/lib/contratoCeara/config";
 import { carregarAssinaturaContratada } from "@/lib/contratoCeara/servico";
@@ -15,9 +16,10 @@ export const metadata: Metadata = {
 
 export default async function ContratoBienalCearaPage() {
   const aberto = contratoCearaAberto();
-  const [author, assinaturaContratada] = await Promise.all([
+  const [author, assinaturaContratada, ocupacao] = await Promise.all([
     getCurrentAuthor(),
     carregarAssinaturaContratada(),
+    aberto ? carregarOcupacao() : Promise.resolve({}),
   ]);
 
   return (
@@ -33,7 +35,7 @@ export default async function ContratoBienalCearaPage() {
           </div>
 
           {aberto && assinaturaContratada ? (
-            <ContratoCearaWizard prefill={author ? { nome: author.nome, email: author.email, cpf: author.cpf ?? "" } : null} planoAutor={author?.plano ?? null} />
+            <ContratoCearaWizard ocupacaoInicial={ocupacao} prefill={author ? { nome: author.nome, email: author.email, cpf: author.cpf ?? "" } : null} planoAutor={author?.plano ?? null} />
           ) : (
             <div style={{ background: "white", color: "#262626", padding: "32px", borderRadius: "8px", maxWidth: "560px", textAlign: "center" }}>
               <h2 style={{ fontSize: "20px", fontWeight: 700, color: "#002776", marginBottom: "10px" }}>Contratação indisponível no momento</h2>

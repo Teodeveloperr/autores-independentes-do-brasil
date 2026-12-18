@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import {
   CAPACIDADE_BLOCO,
+  CAPACIDADE_DIA,
   DIAS_BIENAL,
   HORA_DIA_INTEIRO,
   PACOTES,
@@ -14,9 +15,14 @@ import {
 // Agenda da Bienal de Pernambuco. O Lançamento reserva um bloco de 2h (a partir da abertura do dia). Toda escrita passa
 // por uma transação com trava (advisory lock) do Postgres: duas pessoas escolhendo o mesmo bloco ao mesmo tempo são
 // atendidas uma de cada vez, e a segunda recebe o aviso de horário lotado. Os dias de presença do Standard e do Single
-// são gravados com HORA_DIA_INTEIRO e não têm limite de vagas.
+// são gravados com HORA_DIA_INTEIRO e aceitam até CAPACIDADE_DIA autores por dia.
 
 const LOCK_AGENDA = 7305201;
+
+/** Vagas do dia de presença (horaInicio 0) ou do bloco de lançamento. */
+function capacidadeDe(horaInicio: number): number {
+  return horaInicio === HORA_DIA_INTEIRO ? CAPACIDADE_DIA : CAPACIDADE_BLOCO;
+}
 
 type Cliente = Pick<typeof prisma, "contratoPernambucoReserva">;
 
@@ -24,12 +30,11 @@ function diaIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Quantas reservas de bloco válidas existem em cada período (confirmadas, ou ainda dentro do prazo). */
+/** Quantas reservas válidas (blocos de lançamento e dias de presença) existem em cada período (confirmadas, ou ainda dentro do prazo). */
 export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; cliente?: Cliente } = {}): Promise<Record<string, number>> {
   const db = opcoes.cliente ?? prisma;
   const reservas = await db.contratoPernambucoReserva.findMany({
     where: {
-      horaInicio: { gt: HORA_DIA_INTEIRO },
       OR: [{ status: "confirmado" }, { status: "reservado", expiraEm: { gt: new Date() } }],
       ...(opcoes.ignorarContratoId ? { contratoId: { not: opcoes.ignorarContratoId } } : {}),
     },
@@ -81,8 +86,7 @@ export async function reservarHorarios(contratoId: string, selecao: HorarioEscol
     const ocupacao = await carregarOcupacao({ ignorarContratoId: contratoId, cliente: tx as unknown as Cliente });
 
     for (const h of selecao) {
-      if (h.horaInicio === HORA_DIA_INTEIRO) continue;
-      if ((ocupacao[chaveHorario(h)] ?? 0) >= CAPACIDADE_BLOCO) {
+      if ((ocupacao[chaveHorario(h)] ?? 0) >= capacidadeDe(h.horaInicio)) {
         return { ok: false as const, erro: "O horário escolhido acabou de ser ocupado. Escolha outro horário." };
       }
     }
@@ -113,8 +117,7 @@ export async function confirmarReservas(contratoId: string): Promise<{ conflito:
 
     let conflito = false;
     for (const r of proprias) {
-      if (r.horaInicio === HORA_DIA_INTEIRO) continue;
-      if ((ocupacao[chaveHorario({ dia: diaIso(r.dia), horaInicio: r.horaInicio })] ?? 0) >= CAPACIDADE_BLOCO) conflito = true;
+      if ((ocupacao[chaveHorario({ dia: diaIso(r.dia), horaInicio: r.horaInicio })] ?? 0) >= capacidadeDe(r.horaInicio)) conflito = true;
     }
     await tx.contratoPernambucoReserva.updateMany({ where: { contratoId }, data: { status: "confirmado", expiraEm: null } });
     return { conflito };

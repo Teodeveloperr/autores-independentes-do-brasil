@@ -141,7 +141,7 @@ export function descricaoPagamentoContrato(forma: FormaPagamentoContrato, parcel
 
 // Agenda. A Bienal vai de 02 a 11 de abril de 2027 (de sexta a domingo), no Centro de Eventos do Ceará, em Fortaleza/CE.
 // O Premium não escolhe nada. O Standard escolhe 3 dias de presença e o Single, 1 dia; os dias de presença não têm
-// limite de vagas (a equipe organiza o estande) e são gravados com HORA_DIA_INTEIRO.
+// mais que CAPACIDADE_DIA autores (a equipe organiza o estande) e são gravados com HORA_DIA_INTEIRO.
 export const DIAS_BIENAL = [
   "2027-04-02",
   "2027-04-03",
@@ -154,6 +154,9 @@ export const DIAS_BIENAL = [
   "2027-04-10",
   "2027-04-11",
 ] as const;
+
+/** Quantos autores cabem no mesmo dia de presença (Standard e Single somados). */
+export const CAPACIDADE_DIA = 4;
 
 /** Hora de início gravada nas reservas de "dia de presença" (sem horário): fica fora de qualquer controle de capacidade. */
 export const HORA_DIA_INTEIRO = 0;

@@ -185,7 +185,7 @@ export default function AdminContratosCearaView({ contratos }: { contratos: Cont
 
       <div style={card}>
         <div style={titulo}>Agenda do evento</div>
-        <p style={{ fontSize: "12px", color: "#666", marginBottom: "12px" }}>Dias de presença (Standard: 3 dias; Single: 1 dia): sem limite de vagas. Itens em itálico ainda aguardam o pagamento. O Premium não ocupa agenda.</p>
+        <p style={{ fontSize: "12px", color: "#666", marginBottom: "12px" }}>Dias de presença (Standard: 3 dias; Single: 1 dia): até 4 por dia. Itens em itálico ainda aguardam o pagamento. O Premium não ocupa agenda.</p>
         {agendaPorDia.size === 0 ? (
           <p style={{ fontSize: "13px", color: "#666" }}>Nenhum horário reservado ainda.</p>
         ) : (

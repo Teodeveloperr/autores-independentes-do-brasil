@@ -167,6 +167,8 @@ export const HORA_FECHAMENTO = 21;
 export const DURACAO_BLOCO_HORAS = 2;
 /** Quantos autores cabem no mesmo bloco de lançamento (dia e horário). */
 export const CAPACIDADE_BLOCO = 4;
+/** Quantos autores cabem no mesmo dia de presença (Standard e Single). */
+export const CAPACIDADE_DIA = 4;
 /** Hora de início gravada nas reservas de "dia de presença" (sem horário): fica fora do controle de capacidade. */
 export const HORA_DIA_INTEIRO = 0;
 

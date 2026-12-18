@@ -402,7 +402,7 @@ export default function ContratoPernambucoWizard({
           {direitos.tipoAgenda === "bloco" ? (
             <GradeLancamento ocupacao={ocupacao} selecionado={horarios[0] ?? null} onChange={(h) => setHorarios(h ? [h] : [])} />
           ) : (
-            <SelecaoDias quantidade={direitos.diasPresenca} selecionados={horarios} onChange={setHorarios} />
+            <SelecaoDias quantidade={direitos.diasPresenca} ocupacao={ocupacao} selecionados={horarios} onChange={setHorarios} />
           )}
           <Erro texto={erro} />
           <div style={{ display: "flex", gap: "10px", justifyContent: "space-between", flexWrap: "wrap" }}>

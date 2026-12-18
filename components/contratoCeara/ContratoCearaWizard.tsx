@@ -6,8 +6,10 @@ import {
   assinarContrato,
   corrigirEmail,
   iniciarContrato,
+  obterDisponibilidade,
   reenviarCodigo,
   verificarCodigo,
+  type DisponibilidadeAgenda,
 } from "@/app/contrato-bienal-ceara/actions";
 import {
   ESTADOS_BR,
@@ -58,15 +60,18 @@ function Erro({ texto }: { texto: string }) {
 
 export default function ContratoCearaWizard({
   prefill,
+  ocupacaoInicial,
   planoAutor,
 }: {
   prefill: Prefill;
+  ocupacaoInicial: DisponibilidadeAgenda;
   planoAutor: string | null;
 }) {
   const [passo, setPasso] = useState(1);
   const [pacote, setPacote] = useState<PacoteContrato>("single");
   const [forma, setForma] = useState<FormaPagamentoContrato>("pix");
   const [parcelas, setParcelas] = useState(1);
+  const [ocupacao, setOcupacao] = useState(ocupacaoInicial);
   const [horarios, setHorarios] = useState<HorarioEscolhido[]>([]);
   const [erro, setErro] = useState("");
   const [pendente, iniciarTransicao] = useTransition();
@@ -127,6 +132,9 @@ export default function ContratoCearaWizard({
       return;
     }
     setPasso(2);
+    obterDisponibilidade()
+      .then(setOcupacao)
+      .catch(() => undefined);
   }
 
   function voltarDosDados() {
@@ -388,7 +396,7 @@ export default function ContratoCearaWizard({
               XVI Bienal Internacional do Livro do Ceará, de 2 a 11 de abril de 2027, no Centro de Eventos do Ceará (Fortaleza/CE). Seu livro fica exposto todos os dias; escolha em quais dias você estará presente. Os dias escolhidos ficam reservados para você enquanto você assina e paga.
             </p>
           </div>
-          <SelecaoDias quantidade={direitos.diasPresenca} selecionados={horarios} onChange={setHorarios} />
+          <SelecaoDias quantidade={direitos.diasPresenca} ocupacao={ocupacao} selecionados={horarios} onChange={setHorarios} />
           <Erro texto={erro} />
           <div style={{ display: "flex", gap: "10px", justifyContent: "space-between", flexWrap: "wrap" }}>
             <button type="button" onClick={() => setPasso(1)} style={botaoSecundario}>

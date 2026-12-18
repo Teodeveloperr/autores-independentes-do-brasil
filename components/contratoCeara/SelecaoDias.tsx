@@ -1,6 +1,6 @@
 "use client";
 
-import { DIAS_BIENAL, HORA_DIA_INTEIRO, type HorarioEscolhido } from "@/lib/contratoCeara/config";
+import { CAPACIDADE_DIA, DIAS_BIENAL, HORA_DIA_INTEIRO, chaveHorario, type HorarioEscolhido } from "@/lib/contratoCeara/config";
 
 function rotuloDia(dia: string): { semana: string; data: string } {
   const [, mes, d] = dia.split("-");
@@ -23,14 +23,16 @@ const chip = (ativo: boolean, desabilitado: boolean): React.CSSProperties => ({
 const caixa: React.CSSProperties = { border: "1px solid #E0E0E0", borderRadius: "8px", padding: "16px", display: "flex", flexDirection: "column", gap: "12px" };
 
 /**
- * Pacotes Standard e Single: escolha dos dias de presença (3 dias no Standard, 1 dia no Single). Sem limite de vagas por dia.
+ * Pacotes Standard e Single: escolha dos dias de presença (3 dias no Standard, 1 dia no Single). Até 4 autores por dia.
  */
 export default function SelecaoDias({
   quantidade,
+  ocupacao,
   selecionados,
   onChange,
 }: {
   quantidade: number;
+  ocupacao: Record<string, number>;
   selecionados: HorarioEscolhido[];
   onChange: (dias: HorarioEscolhido[]) => void;
 }) {
@@ -59,11 +61,14 @@ export default function SelecaoDias({
         {DIAS_BIENAL.map((dia) => {
           const { semana, data } = rotuloDia(dia);
           const marcado = escolhidos.has(dia);
-          const bloqueado = !marcado && completo;
+          const vagas = CAPACIDADE_DIA - (ocupacao[chaveHorario({ dia, horaInicio: HORA_DIA_INTEIRO })] ?? 0);
+          const lotado = vagas <= 0 && !marcado;
+          const bloqueado = lotado || (!marcado && completo);
           return (
             <button key={dia} type="button" disabled={bloqueado} aria-pressed={marcado} onClick={() => alternar(dia)} style={{ ...chip(marcado, bloqueado), textTransform: "capitalize" }}>
               <div>{semana}</div>
               <div style={{ fontSize: "12px", fontWeight: 400, opacity: 0.9 }}>{data}</div>
+              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85, textTransform: "none" }}>{marcado ? "Escolhido" : lotado ? "Lotado" : `${vagas} ${vagas === 1 ? "vaga" : "vagas"}`}</div>
             </button>
           );
         })}

@@ -31,7 +31,7 @@ import {
   calcularPrecoContrato,
   type HorarioEscolhido,
 } from "@/lib/contratoCeara/config";
-import { horariosDasReservas, prorrogarReservas, reservarHorarios, validarSelecao } from "@/lib/contratoCeara/agenda";
+import { carregarOcupacao, horariosDasReservas, prorrogarReservas, reservarHorarios, validarSelecao } from "@/lib/contratoCeara/agenda";
 import { montarContrato } from "@/lib/contratoCeara/texto";
 import {
   carregarAssinaturaContratada,
@@ -65,6 +65,13 @@ function texto(valor: FormDataEntryValue | null, max: number): string {
 async function cabecalhos() {
   const lista = await headers();
   return { userAgent: lista.get("user-agent")?.slice(0, 300) ?? null };
+}
+
+export type DisponibilidadeAgenda = Record<string, number>;
+
+/** Ocupação atual de cada dia, pra grade de escolha. Não expõe nada de quem reservou. */
+export async function obterDisponibilidade(): Promise<DisponibilidadeAgenda> {
+  return carregarOcupacao();
 }
 
 export type IniciarContratoResultado = { erro: string } | { token: string };

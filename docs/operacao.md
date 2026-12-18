@@ -238,7 +238,7 @@ Cópia separada do contrato de Sergipe (código em `lib/contratoPernambuco/`, `c
   Single R$ 1.000 (2 dias de presença) e Lançamento R$ 450 (1 bloco de 2h com autógrafos). Pagamento como o Rio: Pix ou cartão; cartão em até 2x em Premium,
   Standard e Single; Lançamento só à vista. Assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista.
 - **Agenda:** o Lançamento escolhe dia e bloco de 2h (até 4 autores por bloco; 9h, 11h... na semana; 10h, 12h... no fim de semana). Standard e Single escolhem os dias de presença
-  (sem limite de vagas; gravados com `horaInicio = 0`). As 6h diárias do Standard não são escolhidas no site: a equipe define dentro do funcionamento.
+  (até 4 autores por dia, Standard e Single somados; gravados com `horaInicio = 0`). As 6h diárias do Standard não são escolhidas no site: a equipe define dentro do funcionamento.
 - **Repasse:** 90% de cada pagamento por Pix para o Instituto (`lib/contratoPernambuco/repasse.ts`, mesma chave e regra de Sergipe; variáveis `PERNAMBUCO_PIX_CHAVE` / `PERNAMBUCO_PIX_TIPO`).
 - **Abertura ao público:** só com `CONTRATO_PERNAMBUCO_ABERTO=true`. O texto (`lib/contratoPernambuco/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão
   do advogado antes de abrir. Mudou o texto, mude `TEXTO_VERSAO`.
@@ -253,7 +253,7 @@ Cópia separada do contrato de Pernambuco, sem o pacote Lançamento (código em 
 - **Evento:** 02 a 11/04/2027, Centro de Eventos do Ceará, Fortaleza/CE. O livro fica exposto todos os dias em todos os pacotes.
 - **Pacotes** (em `lib/contratoCeara/config.ts`): Premium R$ 2.500 (todos os dias, sem agenda), Standard R$ 1.500 (3 dias de presença) e Single R$ 800 (1 dia de presença, 6h).
   Cartão em até 2x nos três; Assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista.
-- **Agenda:** só dias de presença (sem limite de vagas; `horaInicio = 0`); as 6h do dia são definidas pela equipe.
+- **Agenda:** só dias de presença (até 4 autores por dia, Standard e Single somados; `horaInicio = 0`); as 6h do dia são definidas pela equipe.
 - **Taxa sobre vendas:** Standard e Single pagam 20% sobre o valor de capa de cada livro vendido (cláusula 7ª do texto); o Premium não paga.
 - **Repasse:** 90% de cada pagamento por Pix para o Instituto (`lib/contratoCeara/repasse.ts`; variáveis `CEARA_PIX_CHAVE` / `CEARA_PIX_TIPO`).
 - **Abertura ao público:** só com `CONTRATO_CEARA_ABERTO=true`; texto é rascunho para revisão do advogado. **Admin:** aba "Contratos Ceará". **Grupo de WhatsApp:** `GRUPO_BIENAL_CEARA_URL`.
