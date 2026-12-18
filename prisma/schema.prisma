@@ -1016,12 +1016,12 @@ model InscricaoPremioNacional {
 
   // Manuscrito: nome original, tamanho, contagem de caracteres (com espaços; null = não foi possível contar) e SHA-256 do arquivo
   // (prova de que o conteúdo recebido não mudou). "conferirManual" = a organização precisa conferir a extensão à mão.
-  manuscritoNome    String
-  manuscritoBytes   Int
-  manuscritoSha256  String?
-  caracteres        Int?
-  conferirManual    Boolean @default(false)
-  conferirMotivo    String?
+  manuscritoNome   String
+  manuscritoBytes  Int
+  manuscritoSha256 String?
+  caracteres       Int?
+  conferirManual   Boolean @default(false)
+  conferirMotivo   String?
 
   // Declarações aceitas (autoria e ineditismo, coautores, regulamento, uso de dados), com data, IP e a versão do texto.
   aceites Json
@@ -1076,7 +1076,7 @@ model LeadEbook {
 }
 
 // Contrato online da XVI Bienal Internacional do Livro de Pernambuco 2027: cópia separada dos contratos do Rio e de
-// Sergipe, com pacotes Premium, Standard, Single e Lançamento, cartão em até 2x, desconto só de assinante e repasse 90/10.
+// Sergipe, com pacotes Premium, Standard e Single, cartão em até 2x, desconto só de assinante e repasse 90/10.
 model ContratoPernambuco {
   id     String @id @default(cuid())
   // Token aleatório do link público de acompanhamento (/contrato-bienal-pernambuco/[token]).
@@ -1144,8 +1144,7 @@ model ContratoPernambuco {
   @@index([status])
 }
 
-// Reserva da agenda: Lançamento = bloco de 2h (horaInicio = hora de início); Standard e Single = um dia de presença
-// (horaInicio = 0, sem limite de vagas). "reservado" segura o horário por pouco tempo (expiraEm) enquanto a pessoa
+// Reserva da agenda do Ceará: Standard (3 dias) e Single (1 dia) = dias de presença (horaInicio = 0, sem limite de vagas). "reservado" segura o horário por pouco tempo (expiraEm) enquanto a pessoa
 // assina e paga; "confirmado" vale depois do pagamento. O pacote Premium não reserva nada.
 model ContratoPernambucoReserva {
   id         String             @id @default(cuid())
@@ -1167,6 +1166,117 @@ model ContratoPernambucoPagamento {
   id         String             @id @default(cuid())
   contratoId String
   contrato   ContratoPernambuco @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  asaasPaymentId       String    @unique
+  formaPagamento       String // pix | cartao
+  valorCentavos        Int
+  valorLiquidoCentavos Int?
+  disponivelEm         DateTime?
+
+  repasseValorCentavos   Int
+  // "pendente" | "processando" | "transferido" | "erro" | "cancelado" (estornado antes do repasse)
+  repasseStatus          String    @default("pendente")
+  repasseAsaasTransferId String?
+  repasseErro            String?
+  repasseEm              DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([contratoId])
+}
+
+// Contrato online da XVI Bienal Internacional do Livro do Ceará 2027: cópia separada dos contratos do Rio e de
+// Sergipe, com pacotes Premium, Standard, Single e Lançamento, cartão em até 2x, desconto só de assinante e repasse 90/10.
+model ContratoCeara {
+  id     String @id @default(cuid())
+  // Token aleatório do link público de acompanhamento (/contrato-bienal-ceara/[token]).
+  token  String @unique
+  // Sequencial exibido como "SITE-001/BIENALCE"; só é atribuído na hora da assinatura.
+  numero Int?   @unique
+  // rascunho (dados preenchidos, ainda não assinou) | assinado (aguardando pagamento) | pago
+  status String @default("rascunho")
+
+  pacote              String // premium | standard | single | lancamento
+  formaPagamento      String // pix | cartao
+  // Parcelas no cartão (1 ou 2); no Pix é sempre 1.
+  parcelas            Int     @default(1)
+  // Valor de tabela do pacote e desconto do plano de assinatura (Premium 10, Premium+ 20), só com a pessoa logada.
+  valorTabelaCentavos Int     @default(0)
+  descontoPercentual  Int     @default(0)
+  planoAssinante      String?
+  valorCentavos       Int
+  textoVersao         String
+
+  tipoPessoa        String // fisica | juridica
+  nome              String
+  cpfCnpj           String
+  representanteNome String?
+  representanteCpf  String?
+  email             String
+  telefone          String
+  cep               String
+  endereco          String
+  cidade            String
+  uf                String
+  autorId           String?
+
+  codigoHash        String?
+  codigoExpiraEm    DateTime?
+  codigoTentativas  Int       @default(0)
+  emailVerificadoEm DateTime?
+
+  assinaturaPng       String?   @db.Text
+  assinadoEm          DateTime?
+  assinaturaIp        String?
+  assinaturaUserAgent String?
+  pdf                 Bytes?
+  pdfHash             String?
+
+  asaasCustomerId      String?
+  asaasPaymentId       String?   @unique
+  // Id do parcelamento na Asaas (só no cartão em 2x): as duas parcelas apontam para o mesmo contrato.
+  asaasInstallmentId   String?   @unique
+  asaasInvoiceUrl      String?
+  // Valor que realmente entrou, já sem a tarifa da Asaas (usado no resumo do admin).
+  valorLiquidoCentavos Int?
+  pagoEm               DateTime?
+  emailPagoEnviadoEm   DateTime?
+  enviosEmail          Int       @default(0)
+  // Pagou depois de o horário reservado ter sido liberado e ocupado por outra pessoa.
+  agendaConflito       Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+
+  reservas   ContratoCearaReserva[]
+  // Cada pagamento recebido (à vista ou uma parcela do 2x), com a fatia de 90% do parceiro.
+  pagamentos ContratoCearaPagamento[]
+
+  @@index([status])
+}
+
+// Reserva da agenda: Lançamento = bloco de 2h (horaInicio = hora de início); Standard e Single = um dia de presença
+// (horaInicio = 0, sem limite de vagas). "reservado" segura o horário por pouco tempo (expiraEm) enquanto a pessoa
+// assina e paga; "confirmado" vale depois do pagamento. O pacote Premium não reserva nada.
+model ContratoCearaReserva {
+  id         String        @id @default(cuid())
+  contratoId String
+  contrato   ContratoCeara @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  dia        DateTime      @db.Date
+  horaInicio Int
+  status     String        @default("reservado") // reservado | confirmado
+  expiraEm   DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@unique([contratoId, dia, horaInicio])
+  @@index([dia, horaInicio])
+}
+
+// Pagamento recebido de um contrato do Ceará (à vista ou uma parcela do cartão em 2x) e o repasse de 90% ao
+// parceiro (Instituto Palavra que Liberta) por Pix. Os 10% restantes ficam com a plataforma.
+model ContratoCearaPagamento {
+  id         String        @id @default(cuid())
+  contratoId String
+  contrato   ContratoCeara @relation(fields: [contratoId], references: [id], onDelete: Cascade)
 
   asaasPaymentId       String    @unique
   formaPagamento       String // pix | cartao

@@ -7,7 +7,9 @@ import { marcarContratoPago as marcarContratoSergipePago } from "@/lib/contratoS
 import { cancelarRepasseSergipeEstornado, registrarPagamentoSergipe } from "@/lib/contratoSergipe/repasse";
 import { registrarAvisoAdmin } from "@/lib/avisosAdmin";
 import { marcarContratoPago as marcarContratoPernambucoPago } from "@/lib/contratoPernambuco/servico";
+import { marcarContratoPago as marcarContratoCearaPago } from "@/lib/contratoCeara/servico";
 import { cancelarRepassePernambucoEstornado, registrarPagamentoPernambuco } from "@/lib/contratoPernambuco/repasse";
+import { cancelarRepasseCearaEstornado, registrarPagamentoCeara } from "@/lib/contratoCeara/repasse";
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
 import { marcarInscricaoPremioNacionalEstornada, registrarPagamentoPremioNacional } from "@/lib/premioNacionalPagamento";
@@ -230,6 +232,10 @@ export async function POST(request: NextRequest) {
     if (await prisma.contratoSergipe.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    // Idem para o contrato da Bienal do Ceará (inclusive as parcelas do cartão em 2x).
+    if (await prisma.contratoCeara.findFirst({ where: { OR: [{ asaasPaymentId: paymentId }, ...(cobranca?.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] }, select: { id: true } })) {
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
     // Idem para o contrato da Bienal de Pernambuco (inclusive as parcelas do cartão em 2x).
     if (await prisma.contratoPernambuco.findFirst({ where: { OR: [{ asaasPaymentId: paymentId }, ...(cobranca?.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
@@ -313,6 +319,7 @@ export async function POST(request: NextRequest) {
     }
     if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
     if (await cancelarRepassePernambucoEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
+    if (await cancelarRepasseCearaEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
     const kitEstornado = await prisma.pedidoKit.findFirst({
       where: { OR: [{ asaasPaymentId: paymentId }, ...(cobrancaEstornada?.installment ? [{ asaasInstallmentId: cobrancaEstornada.installment }] : [])] },
       select: { id: true, numero: true },
@@ -386,6 +393,18 @@ export async function POST(request: NextRequest) {
     await marcarContratoPernambucoPago(contratoPernambuco.id, cobranca.netValueCentavos);
     // Fatia do parceiro (90%) de cada pagamento (à vista ou parcela): sai por Pix quando o saldo estiver disponível.
     await registrarPagamentoPernambuco(contratoPernambuco.id, cobranca, evento);
+    return NextResponse.json({ received: true }, { status: 200 });
+  }
+
+  // Contrato da Bienal do Ceará (/contrato-bienal-ceara): mesmo desenho do de Sergipe (cobrança ou parcelamento).
+  const contratoCeara = await prisma.contratoCeara.findFirst({
+    where: { OR: [{ asaasPaymentId: cobranca.id }, ...(cobranca.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] },
+    select: { id: true },
+  });
+  if (contratoCeara) {
+    await marcarContratoCearaPago(contratoCeara.id, cobranca.netValueCentavos);
+    // Fatia do parceiro (90%) de cada pagamento (à vista ou parcela): sai por Pix quando o saldo estiver disponível.
+    await registrarPagamentoCeara(contratoCeara.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

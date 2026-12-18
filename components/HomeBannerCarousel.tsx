@@ -78,11 +78,24 @@ const BANNER_PERNAMBUCO: Banner = {
   ctaColor: "#002776",
 };
 
+const BANNER_CEARA: Banner = {
+  id: "bienal-ce-2027",
+  emoji: "📚",
+  titulo: "Autores do Brasil na XVI Bienal do Livro do Ceará 2027",
+  texto: "De 02 a 11 de abril de 2027, em Fortaleza — escolha seu pacote, assine o contrato e pague online. A partir de R$ 800.",
+  cta: "CONTRATAR AGORA",
+  href: "/contrato-bienal-ceara",
+  background: "#0B6E8A",
+  color: "white",
+  ctaBackground: "#FFDF00",
+  ctaColor: "#002776",
+};
+
 // Troca de banner sozinho a cada alguns segundos, com fade-in/fade-out (ver
 // .home-banner-fade em globals.css) — não pausa ao passar o mouse, mesmo padrão
 // já usado no carrossel do blog (BlogCarousel).
-export default function HomeBannerCarousel({ sergipeAberto = false, pernambucoAberto = false }: { sergipeAberto?: boolean; pernambucoAberto?: boolean }) {
-  const BANNERS = [...BANNERS_BASE, ...(sergipeAberto ? [BANNER_SERGIPE] : []), ...(pernambucoAberto ? [BANNER_PERNAMBUCO] : [])];
+export default function HomeBannerCarousel({ sergipeAberto = false, pernambucoAberto = false, cearaAberto = false }: { sergipeAberto?: boolean; pernambucoAberto?: boolean; cearaAberto?: boolean }) {
+  const BANNERS = [...BANNERS_BASE, ...(sergipeAberto ? [BANNER_SERGIPE] : []), ...(pernambucoAberto ? [BANNER_PERNAMBUCO] : []), ...(cearaAberto ? [BANNER_CEARA] : [])];
   const [index, setIndex] = useState(0);
   const total = BANNERS.length;
 

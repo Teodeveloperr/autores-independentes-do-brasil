@@ -730,12 +730,13 @@ export async function reconciliarReceita(
   // recebido (liquidado) ~32 dias depois da venda. Por isso a comparação não pode filtrar os
   // nossos registros pelo mês de criação: uma venda de setembro liquidada em outubro estaria
   // gravada, mas fora desse filtro, e apareceria como "sem registro". Compara com tudo.
-  const [pagamentosAssinatura, pedidos, contratos, contratosSergipe, contratosPernambuco] = await Promise.all([
+  const [pagamentosAssinatura, pedidos, contratos, contratosSergipe, contratosPernambuco, contratosCeara] = await Promise.all([
     prisma.subscriptionPayment.findMany({ select: { asaasPaymentId: true } }),
     prisma.order.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
     prisma.contratoBienal.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
     prisma.contratoSergipe.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
     prisma.contratoPernambuco.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
+    prisma.contratoCeara.findMany({ where: { asaasPaymentId: { not: null } }, select: { asaasPaymentId: true } }),
   ]);
   const idsConhecidos = new Set([
     ...pagamentosAssinatura.map((r) => r.asaasPaymentId),
@@ -743,6 +744,7 @@ export async function reconciliarReceita(
     ...contratos.map((r) => r.asaasPaymentId as string),
     ...contratosSergipe.map((r) => r.asaasPaymentId as string),
     ...contratosPernambuco.map((r) => r.asaasPaymentId as string),
+    ...contratosCeara.map((r) => r.asaasPaymentId as string),
   ]);
 
   // Cobrança sem "subscription" não é necessariamente venda de livro — Pix Automático não
@@ -784,14 +786,15 @@ export async function registrarCobrancaFaltante(paymentId: string): Promise<{ er
     return { error: `A cobrança está com status ${cobranca.status}, ainda não paga.` };
   }
 
-  const [jaAssinatura, jaPedido, jaContrato, jaContratoSergipe, jaContratoPernambuco] = await Promise.all([
+  const [jaAssinatura, jaPedido, jaContrato, jaContratoSergipe, jaContratoPernambuco, jaContratoCeara] = await Promise.all([
     prisma.subscriptionPayment.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.order.findFirst({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.contratoBienal.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.contratoSergipe.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
     prisma.contratoPernambuco.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
+    prisma.contratoCeara.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } }),
   ]);
-  if (jaAssinatura || jaPedido || jaContrato || jaContratoSergipe || jaContratoPernambuco) return { error: "Essa cobrança já está registrada." };
+  if (jaAssinatura || jaPedido || jaContrato || jaContratoSergipe || jaContratoPernambuco || jaContratoCeara) return { error: "Essa cobrança já está registrada." };
 
   const selecao = { id: true, plano: true, planoPendente: true } as const;
   let candidatos: { id: string; plano: string; planoPendente: string | null }[] = [];

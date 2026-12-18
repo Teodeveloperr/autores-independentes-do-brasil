@@ -148,6 +148,8 @@ A chave é `institutopalavraqueliberta@gmail.com` (EMAIL), em `SERGIPE_PIX_PARCE
 
 O contrato de Pernambuco (`/contrato-bienal-pernambuco`, `lib/contratoPernambuco/`) segue o mesmo repasse 90/10 de Sergipe (tabela `ContratoPernambucoPagamento`, cron e webhook).
 
+O contrato do Ceará (`/contrato-bienal-ceara`, `lib/contratoCeara/`) tem o mesmo repasse 90/10 (tabela `ContratoCearaPagamento`, cron e webhook).
+
 ## 6.1. Taxa de inscrição do prêmio literário
 
 A taxa do **1º Prêmio Autores do Brasil de Literatura 2027** (R$ 187,00 por categoria, `PREMIO_VALOR_CENTAVOS` em

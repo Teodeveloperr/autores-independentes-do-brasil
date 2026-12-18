@@ -5,6 +5,7 @@ import { processarRepasse, enviarConfirmacaoRecebimento } from "@/lib/repasse";
 import { processarRepasseKit, processarRepasseParceiro } from "@/lib/repasseParceiro";
 import { repassarPagamentosSergipeDisponiveis } from "@/lib/contratoSergipe/repasse";
 import { repassarPagamentosPernambucoDisponiveis } from "@/lib/contratoPernambuco/repasse";
+import { repassarPagamentosCearaDisponiveis } from "@/lib/contratoCeara/repasse";
 import { cancelarInscricoesPremioAbandonadas, repassarInscricoesPremioDisponiveis } from "@/lib/premioPagamento";
 import { cancelarInscricoesPremioNacionalAbandonadas, repassarInscricoesPremioNacionalDisponiveis } from "@/lib/premioNacionalPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
@@ -93,6 +94,8 @@ export async function GET(request: Request) {
   const repassesSergipe = await repassarPagamentosSergipeDisponiveis();
   // Idem para os contratos da Bienal de Pernambuco.
   const repassesPernambuco = await repassarPagamentosPernambucoDisponiveis();
+  // Idem para os contratos da Bienal do Ceará.
+  const repassesCeara = await repassarPagamentosCearaDisponiveis();
 
   // Taxa de inscrição do prêmio paga pela plataforma: o valor líquido vai por Pix para o Instituto assim que o saldo
   // fica disponível na Asaas (cartão: cerca de 32 dias). E cobranças abandonadas são canceladas.
@@ -228,7 +231,9 @@ export async function GET(request: Request) {
     repassesSergipeProcessados: repassesSergipe.processados,
     repassesSergipeLiberados: repassesSergipe.liberados,
     repassesPernambucoProcessados: repassesPernambuco.processados,
+    repassesCearaProcessados: repassesCeara.processados,
     repassesPernambucoLiberados: repassesPernambuco.liberados,
+    repassesCearaLiberados: repassesCeara.liberados,
     repassesPremioProcessados: repassesPremio.processados,
     repassesPremioLiberados: repassesPremio.liberados,
     inscricoesPremioCanceladas,

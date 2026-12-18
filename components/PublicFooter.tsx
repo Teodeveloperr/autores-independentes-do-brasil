@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { contratoSergipeAberto } from "@/lib/contratoSergipe/config";
 import { contratoPernambucoAberto } from "@/lib/contratoPernambuco/config";
+import { contratoCearaAberto } from "@/lib/contratoCeara/config";
 
 // Contato de quem desenvolveu o site (WhatsApp): mostrado no rodapé quando a página pede (hoje, só a home).
 const CREDITO_URL = "https://wa.me/5579991821546";
@@ -85,6 +86,7 @@ export default function PublicFooter({
             <Link prefetch={false} href="/contrato-bienal" style={{ color: "white" }}>Bienal do Rio 2027</Link>
             {contratoSergipeAberto() && <Link prefetch={false} href="/contrato-bienal-sergipe" style={{ color: "white" }}>Bienal de Sergipe 2027</Link>}
             {contratoPernambucoAberto() && <Link prefetch={false} href="/contrato-bienal-pernambuco" style={{ color: "white" }}>Bienal de Pernambuco 2027</Link>}
+            {contratoCearaAberto() && <Link prefetch={false} href="/contrato-bienal-ceara" style={{ color: "white" }}>Bienal do Ceará 2027</Link>}
             <Link prefetch={false} href="/#contato" style={{ color: "white" }}>Contato</Link>
           </nav>
         </div>

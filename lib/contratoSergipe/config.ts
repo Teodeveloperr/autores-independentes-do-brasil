@@ -3,7 +3,7 @@
 // usado tanto na tela (grade de horários) quanto no PDF. Cópia separada do contrato do Rio
 // (lib/contrato/config.ts): aqui não há desconto de Pix; só o de plano de assinatura (logado), e o cartão pode ser em 2x.
 
-export const TEXTO_VERSAO = "bienal-sergipe-2027-v1";
+export const TEXTO_VERSAO = "bienal-sergipe-2027-v2";
 
 export const SERIE_NUMERO = "SITE";
 export const SUFIXO_NUMERO = "BIENALSE";

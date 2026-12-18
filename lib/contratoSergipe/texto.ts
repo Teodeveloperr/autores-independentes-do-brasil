@@ -89,7 +89,8 @@ export function montarContrato(d: DadosContratoTexto): ContratoMontado {
         `4.1. O Pacote Single possui investimento de ${brlMilhar(PACOTES.single.valorCentavos)}.`,
         "4.2. O pacote inclui a exposição do livro do CONTRATANTE durante todo o evento, de 04 a 08 de agosto de 2027, e a realização de um lançamento presencial durante a programação.",
         "4.3. O horário do lançamento será o escolhido pelo CONTRATANTE entre os disponíveis, no momento da contratação, observada a disponibilidade da programação.",
-        "4.4. O pagamento poderá ser feito via Pix ou cartão de crédito, este último à vista ou em até 02 (duas) parcelas.",
+        "4.4. Sobre as vendas dos livros do CONTRATANTE realizadas no âmbito do Pacote Single será aplicada taxa administrativa de 20% (vinte por cento) sobre o valor de capa de cada livro vendido, nos termos da cláusula própria deste contrato.",
+        "4.5. O pagamento poderá ser feito via Pix ou cartão de crédito, este último à vista ou em até 02 (duas) parcelas.",
       ],
     },
     {
@@ -108,7 +109,22 @@ export function montarContrato(d: DadosContratoTexto): ContratoMontado {
         "6.2. A comercialização será realizada dentro da estrutura dos Autores Independentes do Brasil, observando os procedimentos administrativos e operacionais definidos pela CONTRATADA.",
         "6.3. O CONTRATANTE será responsável pelas informações relativas às suas obras, incluindo título, autoria, preço de venda, ISBN, quantidade disponibilizada e demais informações necessárias.",
         "6.4. O controle das vendas será realizado pela CONTRATADA por meio dos mecanismos administrativos e operacionais disponíveis durante o evento.",
-        "6.5. O CONTRATANTE terá direito ao recebimento dos valores correspondentes às vendas efetivamente registradas, descontados eventuais valores previamente autorizados.",
+        "6.5. O CONTRATANTE terá direito ao recebimento dos valores correspondentes às vendas efetivamente registradas, descontadas as taxas previstas neste contrato e eventuais valores previamente autorizados.",
+      ],
+    },
+    {
+      titulo: "CLÁUSULA 7ª — DA TAXA ADMINISTRATIVA DE 20% SOBRE O VALOR DE CAPA",
+      paragrafos: [
+        "7.1. Para os participantes do Pacote Single, será aplicada taxa administrativa de 20% (vinte por cento) sobre o valor de capa de cada livro vendido no âmbito da estrutura comercial dos Autores Independentes do Brasil durante a Bienal, ficando a CONTRATADA com esse percentual de cada venda.",
+        "7.2. A taxa destina-se à cobertura dos custos de operação do coletivo, incluindo equipe, taxas de máquina de cartão, processamento, administração, controle e gestão das vendas realizadas no estande.",
+        "7.3. A título exemplificativo, em uma venda de livro com valor de capa de R$ 50,00, será aplicada a seguinte composição:",
+        "Valor de capa: R$ 50,00",
+        "Taxa administrativa — 20%: R$ 10,00",
+        "Valor destinado ao CONTRATANTE: R$ 40,00",
+        "7.4. A taxa será aplicada exclusivamente sobre as vendas efetivamente realizadas e registradas, e seu valor será descontado do montante a ser repassado ao CONTRATANTE.",
+        "7.5. A taxa não será cobrada sobre o valor de contratação do pacote e não representa aumento do investimento contratado para participação na Bienal.",
+        "7.6. A taxa prevista nesta cláusula não se aplica a outros pacotes.",
+        "7.7. O CONTRATANTE declara estar ciente e de acordo com essa condição no momento da contratação do Pacote Single.",
       ],
     },
     {

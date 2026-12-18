@@ -3,7 +3,7 @@
 // (escolha de dias e horários) quanto no PDF. Cópia separada dos contratos do Rio e de Sergipe: pagamento e descontos
 // como o Rio (cartão em até 2x nos pacotes maiores; desconto só de assinante Premium/Premium+ logado, só no Pix e à vista).
 
-export const TEXTO_VERSAO = "bienal-pernambuco-2027-v1";
+export const TEXTO_VERSAO = "bienal-pernambuco-2027-v2";
 
 export const SERIE_NUMERO = "SITE";
 export const SUFIXO_NUMERO = "BIENALPE";
