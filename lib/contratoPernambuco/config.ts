@@ -149,7 +149,7 @@ export function descricaoPagamentoContrato(forma: FormaPagamentoContrato, parcel
 
 // Agenda. A Bienal vai de 01 a 10 de outubro de 2027 (de sexta a domingo). Funcionamento: segunda a sexta, das 9h às
 // 21h; sábados e domingos, das 10h às 21h. O Lançamento é um bloco de 2h a partir da abertura do dia, com capacidade
-// de 1 por bloco. Os dias de presença do Standard e do Single não têm limite de vagas (a equipe organiza o estande).
+// de 4 por bloco. Os dias de presença do Standard e do Single não têm limite de vagas (a equipe organiza o estande).
 export const DIAS_BIENAL = [
   "2027-10-01",
   "2027-10-02",
@@ -165,7 +165,8 @@ export const DIAS_BIENAL = [
 
 export const HORA_FECHAMENTO = 21;
 export const DURACAO_BLOCO_HORAS = 2;
-export const CAPACIDADE_BLOCO = 1;
+/** Quantos autores cabem no mesmo bloco de lançamento (dia e horário). */
+export const CAPACIDADE_BLOCO = 4;
 /** Hora de início gravada nas reservas de "dia de presença" (sem horário): fica fora do controle de capacidade. */
 export const HORA_DIA_INTEIRO = 0;
 

@@ -85,8 +85,8 @@ export default function GradeLancamento({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "8px" }}>
         {horasDosBlocos(diaAtivo).map((hora) => {
           const marcado = selecionado?.dia === diaAtivo && selecionado.horaInicio === hora;
-          const livre = (ocupacao[chaveHorario({ dia: diaAtivo, horaInicio: hora })] ?? 0) < CAPACIDADE_BLOCO;
-          const lotado = !livre && !marcado;
+          const vagas = CAPACIDADE_BLOCO - (ocupacao[chaveHorario({ dia: diaAtivo, horaInicio: hora })] ?? 0);
+          const lotado = vagas <= 0 && !marcado;
           return (
             <button
               key={hora}
@@ -99,7 +99,7 @@ export default function GradeLancamento({
               <div>
                 {String(hora).padStart(2, "0")}h às {String(hora + DURACAO_BLOCO_HORAS).padStart(2, "0")}h
               </div>
-              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85 }}>{marcado ? "Escolhido" : lotado ? "Indisponível" : "Livre"}</div>
+              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85 }}>{marcado ? "Escolhido" : lotado ? "Lotado" : `${vagas} ${vagas === 1 ? "vaga" : "vagas"}`}</div>
             </button>
           );
         })}

@@ -49,8 +49,9 @@ export default function GradeLancamento({
   const direitos = PACOTES[pacote];
   const horasDoDia = DURACAO_PERIODO_HORAS * direitos.periodosLancamento;
 
-  function vagaNoInicio(dia: string, horaInicio: number): boolean {
-    return periodosOcupados(pacote, horaInicio).every((h) => (ocupacao[chaveHorario({ dia, horaInicio: h })] ?? 0) < CAPACIDADE_PERIODO);
+  /** Vagas restantes no início escolhido: a menor entre os períodos que o pacote ocupa. */
+  function vagasNoInicio(dia: string, horaInicio: number): number {
+    return Math.min(...periodosOcupados(pacote, horaInicio).map((h) => CAPACIDADE_PERIODO - (ocupacao[chaveHorario({ dia, horaInicio: h })] ?? 0)));
   }
 
   return (
@@ -94,8 +95,8 @@ export default function GradeLancamento({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "8px" }}>
         {horasInicioDoPacote(pacote).map((hora) => {
           const marcado = selecionado?.dia === diaAtivo && selecionado.horaInicio === hora;
-          const livre = vagaNoInicio(diaAtivo, hora);
-          const lotado = !livre && !marcado;
+          const vagas = vagasNoInicio(diaAtivo, hora);
+          const lotado = vagas <= 0 && !marcado;
           return (
             <button
               key={hora}
@@ -108,7 +109,7 @@ export default function GradeLancamento({
               <div>
                 {String(hora).padStart(2, "0")}h às {String(hora + horasDoDia).padStart(2, "0")}h
               </div>
-              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85 }}>{marcado ? "Escolhido" : lotado ? "Indisponível" : "Livre"}</div>
+              <div style={{ fontSize: "11px", fontWeight: 400, opacity: 0.85 }}>{marcado ? "Escolhido" : lotado ? "Lotado" : `${vagas} ${vagas === 1 ? "vaga" : "vagas"}`}</div>
             </button>
           );
         })}

@@ -220,7 +220,7 @@ Cópia separada do contrato do Rio (código em `lib/contratoSergipe/`, `componen
 
 - **Pacotes** (em `lib/contratoSergipe/config.ts`): Premium R$ 2.000 (Pix ou cartão até 2x, sem horário), Single R$ 900 (Pix ou cartão até 2x,
   1 lançamento) e Lançamento R$ 400 (Pix ou cartão à vista, 1 lançamento). Sem desconto de Pix; assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista, nunca no 2x (`DESCONTO_PLANO_PERCENTUAL` em `lib/contratoSergipe/config.ts`). Dias: 04 a 08/08/2027. Lançamentos em blocos
-  de 4h a partir das 9h (abertura da Bienal), um por bloco: 9h, 13h e 17h (a Bienal fecha às 21h; se mudar, ajuste `HORA_FECHAMENTO`).
+  de 4h a partir das 9h (abertura da Bienal), até 4 autores por bloco: 9h, 13h e 17h (a Bienal fecha às 21h; se mudar, ajuste `HORA_FECHAMENTO`).
 - **Abertura ao público:** só com a variável `CONTRATO_SERGIPE_ABERTO=true`. Fechado, a página mostra "indisponível" e a aba do menu some. O texto
   (`lib/contratoSergipe/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão do advogado antes de abrir. Mudou o texto, mude `TEXTO_VERSAO`.
 - **Cartão em 2x:** cobrança parcelada da Asaas (a mesma dos kits); o contrato guarda o id do parcelamento e o webhook marca como pago na primeira parcela.
@@ -237,7 +237,7 @@ Cópia separada do contrato de Sergipe (código em `lib/contratoPernambuco/`, `c
 - **Pacotes** (em `lib/contratoPernambuco/config.ts`): Premium R$ 3.500 (todos os dias, sem agenda), Standard R$ 2.000 (3 dias de presença, 6h diárias),
   Single R$ 1.000 (2 dias de presença) e Lançamento R$ 450 (1 bloco de 2h com autógrafos). Pagamento como o Rio: Pix ou cartão; cartão em até 2x em Premium,
   Standard e Single; Lançamento só à vista. Assinantes Premium (10%) e Premium+ (20%) logados têm desconto só no Pix e no cartão à vista.
-- **Agenda:** o Lançamento escolhe dia e bloco de 2h (um por bloco; 9h, 11h... na semana; 10h, 12h... no fim de semana). Standard e Single escolhem os dias de presença
+- **Agenda:** o Lançamento escolhe dia e bloco de 2h (até 4 autores por bloco; 9h, 11h... na semana; 10h, 12h... no fim de semana). Standard e Single escolhem os dias de presença
   (sem limite de vagas; gravados com `horaInicio = 0`). As 6h diárias do Standard não são escolhidas no site: a equipe define dentro do funcionamento.
 - **Repasse:** 90% de cada pagamento por Pix para o Instituto (`lib/contratoPernambuco/repasse.ts`, mesma chave e regra de Sergipe; variáveis `PERNAMBUCO_PIX_CHAVE` / `PERNAMBUCO_PIX_TIPO`).
 - **Abertura ao público:** só com `CONTRATO_PERNAMBUCO_ABERTO=true`. O texto (`lib/contratoPernambuco/texto.ts`) é rascunho adaptado do contrato do Rio e precisa da revisão
