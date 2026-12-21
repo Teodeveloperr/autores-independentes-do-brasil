@@ -111,6 +111,9 @@ export default function AdminEquipeView({ membros }: { membros: MembroEquipeRow[
           Contas com login próprio em <b>/equipe</b>, separado do painel admin. A pessoa só vê os pedidos de impressão (consulta e download dos arquivos), sem
           nenhum dado de receita, contratos ou autores. Passe o e-mail e a senha a ela por um canal seguro.
         </p>
+        <a href="/equipe" target="_blank" rel="noopener" style={{ ...botaoClaro, display: "inline-block", marginBottom: "14px", textDecoration: "none" }}>
+          Ver como a equipe ↗
+        </a>
         <form onSubmit={criar} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <input name="nome" required placeholder="Nome" style={{ ...campo, flex: "1 1 160px" }} />
           <input name="email" type="email" required placeholder="E-mail" style={{ ...campo, flex: "1 1 200px" }} />
