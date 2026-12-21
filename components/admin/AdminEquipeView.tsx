@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { alternarMembroEquipe, criarMembroEquipe, definirSenhaMembroEquipe, excluirMembroEquipe } from "@/app/admin/actions";
+import { DICA_SENHA_EQUIPE } from "@/lib/senhaEquipe";
 import type { MembroEquipeRow } from "./types";
 
 const card: React.CSSProperties = { background: "white", borderRadius: "10px", padding: "20px" };
@@ -73,10 +74,11 @@ function Linha({ m }: { m: MembroEquipeRow }) {
       </div>
       {trocando && (
         <form onSubmit={trocarSenha} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <input name="senha" type="password" required minLength={10} autoComplete="new-password" placeholder="Nova senha (mín. 10 caracteres)" style={{ ...campo, flex: "1 1 240px" }} />
+          <input name="senha" type="password" required autoComplete="new-password" placeholder="Nova senha" title={DICA_SENHA_EQUIPE} style={{ ...campo, flex: "1 1 240px" }} />
           <button type="submit" disabled={pendente} style={botao}>Salvar senha</button>
         </form>
       )}
+      {trocando && <div style={{ fontSize: "12px", color: "#666" }}>{DICA_SENHA_EQUIPE}</div>}
       {erro && <div role="alert" style={{ fontSize: "12px", color: "#A93226" }}>{erro}</div>}
       {aviso && <div role="status" style={{ fontSize: "12px", color: "#0B5D2A" }}>{aviso}</div>}
     </div>
@@ -117,9 +119,10 @@ export default function AdminEquipeView({ membros }: { membros: MembroEquipeRow[
         <form onSubmit={criar} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <input name="nome" required placeholder="Nome" style={{ ...campo, flex: "1 1 160px" }} />
           <input name="email" type="email" required placeholder="E-mail" style={{ ...campo, flex: "1 1 200px" }} />
-          <input name="senha" type="password" required minLength={10} autoComplete="new-password" placeholder="Senha (mín. 10 caracteres)" style={{ ...campo, flex: "1 1 200px" }} />
+          <input name="senha" type="password" required autoComplete="new-password" placeholder="Senha" title={DICA_SENHA_EQUIPE} style={{ ...campo, flex: "1 1 200px" }} />
           <button type="submit" disabled={pendente} style={botao}>{pendente ? "Criando..." : "Criar conta"}</button>
         </form>
+        <div style={{ fontSize: "12px", color: "#666", marginTop: "8px" }}>{DICA_SENHA_EQUIPE}</div>
         {erro && <div role="alert" style={{ fontSize: "12px", color: "#A93226", marginTop: "8px" }}>{erro}</div>}
       </div>
       {membros.map((m) => (

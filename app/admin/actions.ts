@@ -35,6 +35,7 @@ import { STATUS_IMPRESSAO, numeroDoPedidoImpressao, tamanhoLegivel } from "@/lib
 import { linhasDoPedido, linksDoPedido, novoTokenDePedido } from "@/lib/impressaoPedido";
 import { kitPorId } from "@/lib/kits";
 import { removerHorarioPremiumPlus, reservarHorarioPremiumPlus, validarHorarioPremiumPlus } from "@/lib/contrato/agenda";
+import { validarSenhaEquipe } from "@/lib/senhaEquipe";
 import { TIPOS_CHAVE_PIX, chavePixValida } from "@/lib/pixKey";
 import type { ChatMensagemRow } from "@/app/painel/actions";
 
@@ -1172,7 +1173,6 @@ export async function gerarLinkManuscritoPremioNacional(id: string): Promise<{ u
 // ── Contas da equipe (/equipe) ─────────────────────────────────────────────────────────────────────
 // Acesso restrito, com login e senha próprios (separados do admin geral). Só o admin cria, desativa e troca a senha.
 
-const SENHA_EQUIPE_MIN = 10;
 
 export async function criarMembroEquipe(formData: FormData): Promise<{ error?: string }> {
   await requireAdmin();
@@ -1181,7 +1181,8 @@ export async function criarMembroEquipe(formData: FormData): Promise<{ error?: s
   const senha = (formData.get("senha") as string) || "";
   if (nome.length < 3) return { error: "Informe o nome." };
   if (!emailResultado.success) return { error: "Informe um e-mail válido." };
-  if (senha.length < SENHA_EQUIPE_MIN) return { error: `A senha precisa ter pelo menos ${SENHA_EQUIPE_MIN} caracteres.` };
+  const erroSenha = validarSenhaEquipe(senha);
+  if (erroSenha) return { error: erroSenha };
   const email = emailResultado.data;
   if (await prisma.membroEquipe.findUnique({ where: { email }, select: { id: true } })) return { error: "Já existe uma conta da equipe com esse e-mail." };
   await prisma.membroEquipe.create({ data: { nome, email, senhaHash: await bcrypt.hash(senha, 12) } });
@@ -1192,7 +1193,8 @@ export async function criarMembroEquipe(formData: FormData): Promise<{ error?: s
 export async function definirSenhaMembroEquipe(id: string, formData: FormData): Promise<{ error?: string }> {
   await requireAdmin();
   const senha = (formData.get("senha") as string) || "";
-  if (senha.length < SENHA_EQUIPE_MIN) return { error: `A senha precisa ter pelo menos ${SENHA_EQUIPE_MIN} caracteres.` };
+  const erroSenha = validarSenhaEquipe(senha);
+  if (erroSenha) return { error: erroSenha };
   const r = await prisma.membroEquipe.updateMany({ where: { id }, data: { senhaHash: await bcrypt.hash(senha, 12) } });
   if (r.count === 0) return { error: "Conta não encontrada." };
   return {};
