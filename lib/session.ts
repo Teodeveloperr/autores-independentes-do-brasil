@@ -6,12 +6,14 @@ import {
   INACTIVITY_TIMEOUT_SECONDS,
   type SessionPayload,
   type AdminSessionPayload,
+  type EquipeSessionPayload,
   type AdminPending2FAPayload,
 } from "@/lib/sessionCore";
 import { HINT_AUTOR, HINT_ADMIN } from "@/lib/contaHint";
 
 const AUTHOR_COOKIE = "aib_session";
 const ADMIN_COOKIE = "aib_admin_session";
+const EQUIPE_COOKIE = "aib_equipe_session";
 const ADMIN_PENDING_2FA_COOKIE = "aib_admin_pending_2fa";
 const PENDING_2FA_DURATION_MS = 5 * 60 * 1000;
 
@@ -102,4 +104,29 @@ export async function getAdminPending2FA() {
 export async function deleteAdminPending2FA() {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_PENDING_2FA_COOKIE);
+}
+
+// Sessão da equipe (/equipe): cookie próprio, sem relação com a sessão do admin geral.
+export async function createEquipeSession(equipeId: string) {
+  const expiresAt = new Date(Date.now() + INACTIVITY_TIMEOUT_SECONDS * 1000);
+  const session = await encryptSession({ equipeId }, `${INACTIVITY_TIMEOUT_SECONDS}s`);
+  const cookieStore = await cookies();
+  cookieStore.set(EQUIPE_COOKIE, session, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    expires: expiresAt,
+    sameSite: "lax",
+    path: "/",
+  });
+}
+
+export async function getEquipeSession() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(EQUIPE_COOKIE)?.value;
+  return decryptSession<EquipeSessionPayload>(token);
+}
+
+export async function deleteEquipeSession() {
+  const cookieStore = await cookies();
+  cookieStore.delete(EQUIPE_COOKIE);
 }

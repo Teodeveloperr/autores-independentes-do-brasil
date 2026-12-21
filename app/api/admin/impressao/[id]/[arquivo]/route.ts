@@ -1,4 +1,4 @@
-import { getCurrentAdmin } from "@/lib/auth";
+import { getCurrentAdmin, getCurrentMembroEquipe } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { abrirArquivoPrivado } from "@/lib/ebookStorage";
 import { numeroDoPedidoImpressao } from "@/lib/impressao";
@@ -6,11 +6,11 @@ import { numeroDoPedidoImpressao } from "@/lib/impressao";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-// Capa ou miolo de qualquer pedido de impressão, só para o administrador logado (a tela de pedidos
-// do admin usa esta rota; os links dos e-mails usam a rota com token).
+// Capa ou miolo de qualquer pedido de impressão, só para o administrador ou um membro da equipe logado (as telas de
+// pedidos do admin e da equipe usam esta rota; os links dos e-mails usam a rota com token).
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string; arquivo: string }> }) {
-  const admin = await getCurrentAdmin();
-  if (!admin) return new Response("Não autorizado.", { status: 401 });
+  const [admin, membro] = await Promise.all([getCurrentAdmin(), getCurrentMembroEquipe()]);
+  if (!admin && !membro) return new Response("Não autorizado.", { status: 401 });
 
   const { id, arquivo } = await params;
   if (arquivo !== "capa" && arquivo !== "miolo") return new Response("Arquivo inválido.", { status: 400 });

@@ -1168,3 +1168,48 @@ export async function gerarLinkManuscritoPremioNacional(id: string): Promise<{ u
   if (!caminho) return { error: "Manuscrito não encontrado." };
   return { url: linkManuscritoPremioNacional(caminho) };
 }
+
+// ── Contas da equipe (/equipe) ─────────────────────────────────────────────────────────────────────
+// Acesso restrito, com login e senha próprios (separados do admin geral). Só o admin cria, desativa e troca a senha.
+
+const SENHA_EQUIPE_MIN = 10;
+
+export async function criarMembroEquipe(formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
+  const nome = ((formData.get("nome") as string) || "").trim().slice(0, 120);
+  const emailResultado = emailSchema.safeParse(formData.get("email"));
+  const senha = (formData.get("senha") as string) || "";
+  if (nome.length < 3) return { error: "Informe o nome." };
+  if (!emailResultado.success) return { error: "Informe um e-mail válido." };
+  if (senha.length < SENHA_EQUIPE_MIN) return { error: `A senha precisa ter pelo menos ${SENHA_EQUIPE_MIN} caracteres.` };
+  const email = emailResultado.data;
+  if (await prisma.membroEquipe.findUnique({ where: { email }, select: { id: true } })) return { error: "Já existe uma conta da equipe com esse e-mail." };
+  await prisma.membroEquipe.create({ data: { nome, email, senhaHash: await bcrypt.hash(senha, 12) } });
+  revalidatePath("/admin");
+  return {};
+}
+
+export async function definirSenhaMembroEquipe(id: string, formData: FormData): Promise<{ error?: string }> {
+  await requireAdmin();
+  const senha = (formData.get("senha") as string) || "";
+  if (senha.length < SENHA_EQUIPE_MIN) return { error: `A senha precisa ter pelo menos ${SENHA_EQUIPE_MIN} caracteres.` };
+  const r = await prisma.membroEquipe.updateMany({ where: { id }, data: { senhaHash: await bcrypt.hash(senha, 12) } });
+  if (r.count === 0) return { error: "Conta não encontrada." };
+  return {};
+}
+
+/** Desativar impede o login e derruba a sessão aberta (a sessão é conferida no banco a cada acesso). */
+export async function alternarMembroEquipe(id: string, ativo: boolean): Promise<{ error?: string }> {
+  await requireAdmin();
+  const r = await prisma.membroEquipe.updateMany({ where: { id }, data: { ativo } });
+  if (r.count === 0) return { error: "Conta não encontrada." };
+  revalidatePath("/admin");
+  return {};
+}
+
+export async function excluirMembroEquipe(id: string): Promise<{ error?: string }> {
+  await requireAdmin();
+  await prisma.membroEquipe.deleteMany({ where: { id } });
+  revalidatePath("/admin");
+  return {};
+}

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
-export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "contratos-pernambuco" | "contratos-ceara" | "avisos" | "ebooks" | "impressao" | "premio" | "premio-nacional" | "leads" | "seguranca" | "configuracoes";
+export type AdminView = "dash" | "agenda" | "oportunidades" | "galeria" | "autores" | "blog" | "talkshow" | "chat" | "avaliacoes" | "pedidos" | "receita" | "contratos" | "contratos-sergipe" | "contratos-pernambuco" | "contratos-ceara" | "equipe" | "avisos" | "ebooks" | "impressao" | "premio" | "premio-nacional" | "leads" | "seguranca" | "configuracoes";
 
 export type CollectiveEvent = Prisma.CollectiveEventGetPayload<Record<string, never>>;
 export type Opportunity = Prisma.OpportunityGetPayload<Record<string, never>>;
@@ -29,6 +29,8 @@ export type ContratoCearaAdminRow = Prisma.ContratoCearaGetPayload<{
   omit: { pdf: true; assinaturaPng: true; codigoHash: true; assinaturaUserAgent: true };
   include: { reservas: true };
 }>;
+// Conta da equipe no admin: sem o hash da senha.
+export type MembroEquipeRow = Prisma.MembroEquipeGetPayload<{ omit: { senhaHash: true } }>;
 export type PremiumPlusBienalRow = Prisma.AuthorGetPayload<{ select: { id: true; nome: true; email: true; reservaBienal: true } }>;
 export type AcessoEbookAdminRow = Prisma.AcessoEbookGetPayload<{
   include: {

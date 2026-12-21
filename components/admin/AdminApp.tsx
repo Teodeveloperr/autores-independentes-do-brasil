@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { adminLogout } from "@/app/admin/actions";
-import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, ContratoCearaAdminRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, InscricaoPremioNacionalRow, LeadEbookRow, ConviteArtigoRow, AvisoAdminRow } from "./types";
+import type { AdminView, Article, AuthorWithCount, CollectiveEvent, CollectiveGalleryPhoto, Opportunity, ReviewWithAuthor, OrderWithAuthor, OrderComReceita, SubscriptionPaymentRow, TalkShowVideo, ContratoAdminRow, ContratoSergipeAdminRow, ContratoPernambucoAdminRow, ContratoCearaAdminRow, MembroEquipeRow, PremiumPlusBienalRow, AcessoEbookAdminRow, EbookAdminRow, PedidoImpressaoAdminRow, PedidoKitAdminRow, InscricaoPremioRow, InscricaoPremioNacionalRow, LeadEbookRow, ConviteArtigoRow, AvisoAdminRow } from "./types";
 import AdminPremioView from "./AdminPremioView";
 import AdminPremioNacionalView from "./AdminPremioNacionalView";
 import AdminLeadsView from "./AdminLeadsView";
@@ -26,6 +26,7 @@ import AdminAvisosView from "./AdminAvisosView";
 import AdminEbooksView from "./AdminEbooksView";
 import AdminImpressaoView from "./AdminImpressaoView";
 import AdminSegurancaView from "./AdminSegurancaView";
+import AdminEquipeView from "./AdminEquipeView";
 import AdminConfiguracoesView from "./AdminConfiguracoesView";
 
 const sidebarBtn = (active: boolean): React.CSSProperties => ({
@@ -58,6 +59,7 @@ export default function AdminApp({
   contratosSergipe,
   contratosPernambuco,
   contratosCeara,
+  membrosEquipe,
   assinaturaContratada,
   premiumPlusBienal,
   acessosEbook,
@@ -90,6 +92,7 @@ export default function AdminApp({
   contratosSergipe: ContratoSergipeAdminRow[];
   contratosPernambuco: ContratoPernambucoAdminRow[];
   contratosCeara: ContratoCearaAdminRow[];
+  membrosEquipe: MembroEquipeRow[];
   assinaturaContratada: string | null;
   premiumPlusBienal: PremiumPlusBienalRow[];
   acessosEbook: AcessoEbookAdminRow[];
@@ -178,6 +181,7 @@ export default function AdminApp({
             <span style={{ marginLeft: "auto", background: "#FFDF00", color: "#002776", fontSize: "11px", fontWeight: 700, padding: "1px 8px", borderRadius: "10px" }}>{leadsEbook.length}</span>
           )}
         </button>
+        <button onClick={() => setView("equipe")} style={sidebarBtn(view === "equipe")}>👥 Equipe</button>
         <button onClick={() => setView("seguranca")} style={sidebarBtn(view === "seguranca")}>🔐 Segurança</button>
         <button onClick={() => setView("configuracoes")} style={sidebarBtn(view === "configuracoes")}>⚙️ Configurações</button>
         <button
@@ -309,6 +313,7 @@ export default function AdminApp({
           {view === "premio-nacional" && <AdminPremioNacionalView inscricoes={inscricoesPremioNacional} />}
           {view === "leads" && <AdminLeadsView leads={leadsEbook} />}
           {view === "avisos" && <AdminAvisosView avisos={avisos} />}
+          {view === "equipe" && <AdminEquipeView membros={membrosEquipe} />}
           {view === "seguranca" && <AdminSegurancaView totpEnabled={totpEnabled} />}
           {view === "configuracoes" && <AdminConfiguracoesView premiumPlusPixKey={premiumPlusPixKey} premiumPlusPixKeyType={premiumPlusPixKeyType} />}
         </div>

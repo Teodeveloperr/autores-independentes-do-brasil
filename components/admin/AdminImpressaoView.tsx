@@ -49,7 +49,7 @@ function Chips({ opcoes, valor, onChange }: { opcoes: Array<[string, string]>; v
 }
 
 // ── Pedidos de impressão ──────────────────────────────────────────────────────────────────────────
-function PedidoImpressaoCard({ p }: { p: PedidoImpressaoAdminRow }) {
+function PedidoImpressaoCard({ p, somenteLeitura = false }: { p: PedidoImpressaoAdminRow; somenteLeitura?: boolean }) {
   const [pendente, iniciar] = useTransition();
   const [erro, setErro] = useState("");
   const semConta = !p.authorId;
@@ -136,21 +136,25 @@ function PedidoImpressaoCard({ p }: { p: PedidoImpressaoAdminRow }) {
             {p.contatoTelefone && <> · {p.contatoTelefone}</>}
           </div>
         </div>
-        <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px", color: "#666" }}>
-          Situação
-          <select
-            value={p.status}
-            disabled={pendente}
-            onChange={(e) => mudar(e.target.value)}
-            style={{ padding: "8px 10px", borderRadius: "6px", border: "1px solid #CFCFCF", fontWeight: 700, fontSize: "13px", color: COR_STATUS_IMPRESSAO[p.status] ?? "#262626", background: "white" }}
-          >
-            {Object.entries(STATUS_IMPRESSAO).map(([chave, rotulo]) => (
-              <option key={chave} value={chave}>
-                {rotulo}
-              </option>
-            ))}
-          </select>
-        </label>
+        {somenteLeitura ? (
+          <span style={badge(COR_STATUS_IMPRESSAO[p.status] ?? "#666", "#F6F6F6")}>{STATUS_IMPRESSAO[p.status] ?? p.status}</span>
+        ) : (
+          <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px", color: "#666" }}>
+            Situação
+            <select
+              value={p.status}
+              disabled={pendente}
+              onChange={(e) => mudar(e.target.value)}
+              style={{ padding: "8px 10px", borderRadius: "6px", border: "1px solid #CFCFCF", fontWeight: 700, fontSize: "13px", color: COR_STATUS_IMPRESSAO[p.status] ?? "#262626", background: "white" }}
+            >
+              {Object.entries(STATUS_IMPRESSAO).map(([chave, rotulo]) => (
+                <option key={chave} value={chave}>
+                  {rotulo}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {erro && <div role="alert" style={{ fontSize: "12px", color: "#A93226" }}>{erro}</div>}
       <details>
@@ -177,53 +181,55 @@ function PedidoImpressaoCard({ p }: { p: PedidoImpressaoAdminRow }) {
           </a>
         </div>
 
-        <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid #EEE", display: "flex", flexDirection: "column", gap: "10px" }}>
-          <div style={{ fontSize: "12px", color: "#666", lineHeight: 1.5 }}>
-            Para a gráfica: gere um link de download (sem login) ou reenvie o e-mail do pedido para contato@. Em ambos os casos o link anterior deixa de funcionar.
-          </div>
-          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              disabled={pendenteLink}
-              onClick={gerarLink}
-              style={{ background: "white", border: "2px solid #002776", color: "#002776", padding: "8px 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 700, opacity: pendenteLink ? 0.6 : 1 }}
-            >
-              {pendenteLink ? "Gerando..." : "Gerar link para a gráfica"}
-            </button>
-            <button
-              type="button"
-              disabled={pendenteLink}
-              onClick={reenviarEmail}
-              style={{ background: "white", border: "2px solid #002776", color: "#002776", padding: "8px 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 700, opacity: pendenteLink ? 0.6 : 1 }}
-            >
-              Reenviar e-mail com os links
-            </button>
-          </div>
-          {aviso && (
-            <div role="status" style={{ fontSize: "13px", color: aviso.ok ? "#0B5D2A" : "#A93226", background: aviso.ok ? "#E8F5EC" : "#FDEDEC", padding: "8px 12px", borderRadius: "6px" }}>
-              {aviso.texto}
+        {!somenteLeitura && (
+          <div style={{ marginTop: "14px", paddingTop: "14px", borderTop: "1px solid #EEE", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div style={{ fontSize: "12px", color: "#666", lineHeight: 1.5 }}>
+              Para a gráfica: gere um link de download (sem login) ou reenvie o e-mail do pedido para contato@. Em ambos os casos o link anterior deixa de funcionar.
             </div>
-          )}
-          {links && (
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {([["Capa", links.capa], ["Miolo", links.miolo]] as const).map(([rotuloLink, url]) => (
-                <div key={rotuloLink} style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "12px", fontWeight: 700, width: "48px" }}>{rotuloLink}</span>
-                  <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ flex: "1 1 280px", minWidth: 0, padding: "8px 10px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "12px", fontFamily: "monospace" }} />
-                  <button type="button" onClick={() => copiar(rotuloLink, url)} style={{ background: "#002776", color: "white", padding: "8px 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>
-                    {copiado === rotuloLink ? "Copiado!" : "Copiar"}
-                  </button>
-                </div>
-              ))}
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                disabled={pendenteLink}
+                onClick={gerarLink}
+                style={{ background: "white", border: "2px solid #002776", color: "#002776", padding: "8px 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 700, opacity: pendenteLink ? 0.6 : 1 }}
+              >
+                {pendenteLink ? "Gerando..." : "Gerar link para a gráfica"}
+              </button>
+              <button
+                type="button"
+                disabled={pendenteLink}
+                onClick={reenviarEmail}
+                style={{ background: "white", border: "2px solid #002776", color: "#002776", padding: "8px 16px", borderRadius: "6px", fontSize: "13px", fontWeight: 700, opacity: pendenteLink ? 0.6 : 1 }}
+              >
+                Reenviar e-mail com os links
+              </button>
             </div>
-          )}
-        </div>
+            {aviso && (
+              <div role="status" style={{ fontSize: "13px", color: aviso.ok ? "#0B5D2A" : "#A93226", background: aviso.ok ? "#E8F5EC" : "#FDEDEC", padding: "8px 12px", borderRadius: "6px" }}>
+                {aviso.texto}
+              </div>
+            )}
+            {links && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {([["Capa", links.capa], ["Miolo", links.miolo]] as const).map(([rotuloLink, url]) => (
+                  <div key={rotuloLink} style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "12px", fontWeight: 700, width: "48px" }}>{rotuloLink}</span>
+                    <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ flex: "1 1 280px", minWidth: 0, padding: "8px 10px", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "12px", fontFamily: "monospace" }} />
+                    <button type="button" onClick={() => copiar(rotuloLink, url)} style={{ background: "#002776", color: "white", padding: "8px 14px", borderRadius: "6px", fontSize: "12px", fontWeight: 700 }}>
+                      {copiado === rotuloLink ? "Copiado!" : "Copiar"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </details>
     </div>
   );
 }
 
-function PedidosImpressao({ pedidos }: { pedidos: PedidoImpressaoAdminRow[] }) {
+export function PedidosImpressao({ pedidos, somenteLeitura = false }: { pedidos: PedidoImpressaoAdminRow[]; somenteLeitura?: boolean }) {
   const [filtro, setFiltro] = useState("todos");
   const lista = pedidos.filter((p) => filtro === "todos" || p.status === filtro);
   const opcoes: Array<[string, string]> = [["todos", `Todos (${pedidos.length})`], ...Object.entries(STATUS_IMPRESSAO).map(([k, r]): [string, string] => [k, r])];
@@ -233,7 +239,7 @@ function PedidosImpressao({ pedidos }: { pedidos: PedidoImpressaoAdminRow[] }) {
       <Chips opcoes={opcoes} valor={filtro} onChange={setFiltro} />
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {lista.map((p) => (
-          <PedidoImpressaoCard key={p.id} p={p} />
+          <PedidoImpressaoCard key={p.id} p={p} somenteLeitura={somenteLeitura} />
         ))}
         {lista.length === 0 && <div style={{ ...card, textAlign: "center", color: "#666", fontSize: "14px", padding: "32px" }}>Nenhum pedido de impressão nesta categoria.</div>}
       </div>

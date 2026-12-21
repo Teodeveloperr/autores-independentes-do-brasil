@@ -8,13 +8,14 @@ const encodedKey = new TextEncoder().encode(secretKey);
 
 export type SessionPayload = { authorId: string };
 export type AdminSessionPayload = { adminId: string };
+export type EquipeSessionPayload = { equipeId: string };
 export type AdminPending2FAPayload = { pendingAdminId: string };
 
 /** Sessões de autor/admin expiram 30 minutos após a última atividade (renovado a cada requisição no middleware). */
 export const INACTIVITY_TIMEOUT_SECONDS = 30 * 60;
 
 export async function encryptSession(
-  payload: SessionPayload | AdminSessionPayload | AdminPending2FAPayload,
+  payload: SessionPayload | AdminSessionPayload | EquipeSessionPayload | AdminPending2FAPayload,
   expiresIn: string
 ) {
   return new SignJWT(payload)

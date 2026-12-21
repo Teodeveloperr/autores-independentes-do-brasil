@@ -6,11 +6,13 @@ import {
   INACTIVITY_TIMEOUT_SECONDS,
   type SessionPayload,
   type AdminSessionPayload,
+  type EquipeSessionPayload,
 } from "@/lib/sessionCore";
 import { HINT_AUTOR, HINT_ADMIN } from "@/lib/contaHint";
 
 const AUTHOR_COOKIE = "aib_session";
 const ADMIN_COOKIE = "aib_admin_session";
+const EQUIPE_COOKIE = "aib_equipe_session";
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
@@ -51,6 +53,13 @@ export async function middleware(request: NextRequest) {
     response.cookies.delete(HINT_ADMIN);
   }
 
+  const equipeToken = request.cookies.get(EQUIPE_COOKIE)?.value;
+  const equipePayload = await decryptSession<EquipeSessionPayload>(equipeToken);
+  if (equipePayload?.equipeId) {
+    const renovado = await encryptSession({ equipeId: equipePayload.equipeId }, `${INACTIVITY_TIMEOUT_SECONDS}s`);
+    response.cookies.set(EQUIPE_COOKIE, renovado, COOKIE_OPTIONS);
+  }
+
   return response;
 }
 
@@ -61,6 +70,7 @@ export const config = {
   matcher: [
     { source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico|gif)$).*)", has: [{ type: "cookie", key: "aib_session" }] },
     { source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico|gif)$).*)", has: [{ type: "cookie", key: "aib_admin_session" }] },
+    { source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico|gif)$).*)", has: [{ type: "cookie", key: "aib_equipe_session" }] },
     { source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico|gif)$).*)", has: [{ type: "cookie", key: "aib_tem_painel" }] },
     { source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico|gif)$).*)", has: [{ type: "cookie", key: "aib_tem_admin" }] },
   ],

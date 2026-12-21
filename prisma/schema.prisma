@@ -455,6 +455,18 @@ model Admin {
   createdAt DateTime @default(now())
 }
 
+// Conta de acesso restrito para a equipe (/equipe): login próprio, separado do admin geral. Só enxerga os pedidos de
+// impressão (e, no futuro, o conteúdo editorial). Criada e gerenciada pelo admin na aba "Equipe".
+model MembroEquipe {
+  id             String    @id @default(cuid())
+  nome           String
+  email          String    @unique
+  senhaHash      String
+  ativo          Boolean   @default(true)
+  ultimoAcessoEm DateTime?
+  createdAt      DateTime  @default(now())
+}
+
 model RateLimitAttempt {
   id        String   @id @default(cuid())
   chave     String

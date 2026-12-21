@@ -39,6 +39,7 @@ export default async function AdminPage() {
     contratosSergipe,
     contratosPernambuco,
     contratosCeara,
+    membrosEquipe,
     contratoConfig,
     premiumPlusBienal,
     acessosEbook,
@@ -93,6 +94,7 @@ export default async function AdminPage() {
       omit: { pdf: true, assinaturaPng: true, codigoHash: true, assinaturaUserAgent: true },
       include: { reservas: true },
     }),
+    prisma.membroEquipe.findMany({ orderBy: { createdAt: "asc" }, omit: { senhaHash: true } }),
     prisma.contratoConfig.findUnique({ where: { id: "unico" } }),
     prisma.author.findMany({
       where: { plano: "Autor Premium+", status: "ativo" },
@@ -148,6 +150,7 @@ export default async function AdminPage() {
       contratosSergipe={contratosSergipe}
       contratosPernambuco={contratosPernambuco}
       contratosCeara={contratosCeara}
+      membrosEquipe={membrosEquipe}
       assinaturaContratada={contratoConfig?.assinaturaContratadaPng ?? null}
       premiumPlusBienal={premiumPlusBienal}
       acessosEbook={acessosEbook}
