@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import SeletorAcesso from "@/components/SeletorAcesso";
 import { adminLogin, verificarCodigo2FA, type AdminLoginState, type Verify2FAState } from "@/app/admin/actions";
 
 export default function AdminLoginGate() {
@@ -43,6 +44,7 @@ export default function AdminLoginGate() {
   return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#002776" }}>
       <form action={formAction} style={{ background: "white", padding: "40px", borderRadius: "10px", width: "100%", maxWidth: "380px", display: "flex", flexDirection: "column", gap: "16px" }}>
+        <SeletorAcesso ativo="admin" />
         <div style={{ textAlign: "center", marginBottom: "8px" }}>
           <Image src="/logo.png" alt="Logo" width={140} height={50} style={{ height: "50px", width: "auto", objectFit: "contain", margin: "0 auto" }} />
         </div>
