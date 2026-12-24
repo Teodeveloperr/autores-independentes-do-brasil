@@ -45,6 +45,9 @@ function contarDocx(buffer: Buffer): number | null {
 /** Tempo máximo para ler um PDF: passou disso, a inscrição segue marcada para conferência em vez de travar o envio. */
 const PDF_TEMPO_MAXIMO_MS = 25_000;
 
+/** Página com mais caracteres que isto (umas 4 páginas cheias) é tratada como tendo texto repetido (ver contarPdf). */
+const PDF_PAGINA_ABSURDA = 15_000;
+
 async function contarPdf(buffer: Buffer): Promise<number | null> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const tarefa = pdfjs.getDocument({ data: new Uint8Array(buffer), useSystemFonts: false, disableFontFace: true, verbosity: 0 });
@@ -58,12 +61,23 @@ async function contarPdf(buffer: Buffer): Promise<number | null> {
     for (let n = 1; n <= doc.numPages; n++) {
       const pagina = await doc.getPage(n);
       const conteudo = await pagina.getTextContent();
+      let daPagina = 0;
+      const unicos = new Set<string>();
+      let daPaginaUnica = 0;
       for (const item of conteudo.items) {
         if (!("str" in item)) continue;
-        total += [...item.str].length;
+        let n = [...item.str].length;
         // Fim de linha dentro do parágrafo: a quebra vira um espaço (os itens do PDF não trazem o espaço entre as linhas).
-        if (item.hasEOL && !item.str.endsWith(" ")) total += 1;
+        if (item.hasEOL && !item.str.endsWith(" ")) n += 1;
+        daPagina += n;
+        if (!unicos.has(item.str)) {
+          unicos.add(item.str);
+          daPaginaUnica += n;
+        }
       }
+      // Alguns PDFs trazem uma camada de texto invisível com as mesmas linhas repetidas milhares de vezes (uma página chegou a 4,7
+      // milhões de caracteres). Numa página com texto absurdo para o tamanho dela, contam-se só as linhas diferentes.
+      total += daPagina > PDF_PAGINA_ABSURDA ? daPaginaUnica : daPagina;
       pagina.cleanup();
     }
     return total > 0 ? total : null;

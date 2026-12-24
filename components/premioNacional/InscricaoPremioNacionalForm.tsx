@@ -183,7 +183,7 @@ export default function InscricaoPremioNacionalForm() {
               style={{ ...campo, padding: "8px" }}
             />
             <p style={dica}>
-              O manuscrito precisa ter de {PREMIO_NACIONAL_CARACTERES_MIN.toLocaleString("pt-BR")} a {PREMIO_NACIONAL_CARACTERES_MAX.toLocaleString("pt-BR")} caracteres, contando os espaços. A conferência é feita ao enviar, antes do pagamento.
+              O edital prevê manuscritos de {PREMIO_NACIONAL_CARACTERES_MIN.toLocaleString("pt-BR")} a {PREMIO_NACIONAL_CARACTERES_MAX.toLocaleString("pt-BR")} caracteres, contando os espaços. Sua inscrição segue normalmente e a banca analisa a obra.
             </p>
           </div>
           <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "14px", cursor: "pointer" }}>

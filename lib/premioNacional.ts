@@ -58,10 +58,10 @@ export const PREMIO_NACIONAL_CARACTERES_MAX = 600_000;
 
 /**
  * O que fazer com o manuscrito fora do limite de caracteres: "recusar" (a inscrição não segue, a pessoa troca o arquivo) ou
- * "conferir" (a inscrição segue, marcada para a organização conferir à mão). Decisão inicial: recusar; o sócio pode mudar para
- * "conferir". Quando a contagem não é possível (PDF sem texto, arquivo ilegível), a inscrição sempre segue marcada para conferir.
+ * "conferir" (a inscrição segue, marcada para a organização conferir à mão). Decisão de 24/12/2026: não há trava, qualquer obra
+ * pode ser inscrita e a bancada decide depois; a contagem só aparece como informação no admin. Quando a contagem não é possível (PDF sem texto, arquivo ilegível), a inscrição sempre segue marcada para conferir.
  */
-export const PREMIO_NACIONAL_FORA_DO_LIMITE: "recusar" | "conferir" = "recusar";
+export const PREMIO_NACIONAL_FORA_DO_LIMITE: "recusar" | "conferir" = "conferir";
 
 /** Tolerância na contagem de PDF, que é aproximada (o texto sai picotado em blocos): 5% além dos limites ainda passa para conferência. */
 export const PREMIO_NACIONAL_MARGEM_PDF = 0.05;
