@@ -31,6 +31,8 @@ import { emailSchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { linhasDoPedido, linksDoPedido } from "@/lib/impressaoPedido";
 import { cotarFretePedido, descreverOpcaoFrete, type ResultadoCotacao } from "@/lib/melhorEnvio";
+import { criarCobrancaContrato, criarOuBuscarCliente } from "@/lib/asaas";
+import { validarCnpj, validarCpf } from "@/lib/cpf";
 import { normalizarCep } from "@/lib/pacoteImpressao";
 
 // Pedido de impressão de livro. Os PDFs já subiram direto do navegador para o armazenamento privado
@@ -42,6 +44,16 @@ type Remetente = { authorId: string | null; nome: string; email: string; telefon
 type Arquivos = { pasta: string; capaNome: string; mioloNome: string };
 /** Entrega escolhida na tela: CEP e, se calculou o frete, o código do serviço escolhido. */
 export type EntregaPedido = { cep: string; servicoId: string };
+
+/** Pagamento escolhido na tela: CPF ou CNPJ de quem paga (a Asaas exige) e a forma (Pix ou cartão à vista). */
+export type PagamentoPedido = { documento: string; forma: "pix" | "cartao" };
+
+/** Telefone para a Asaas: só DDD + número (10 ou 11 dígitos), sem o 55 do país; fora disso não envia. */
+function telefoneParaAsaas(telefone: string): string | undefined {
+  let d = telefone.replace(/\D/g, "");
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
+  return d.length === 10 || d.length === 11 ? d : undefined;
+}
 
 /** Valor do pedido (centavos) para o seguro da cotação; undefined se as especificações não fecham preço. */
 function valorDoPedido(dados: EspecificacoesImpressao): number | undefined {
@@ -85,13 +97,15 @@ async function registrarPedido(
   dados: EspecificacoesImpressao,
   arquivos: Arquivos,
   kit?: { id: string; nome: string; numero: number },
-  entrega?: EntregaPedido
-): Promise<{ error?: string; numero?: string }> {
+  entrega?: EntregaPedido,
+  pagamento?: PagamentoPedido
+): Promise<{ error?: string; numero?: string; pagamentoUrl?: string }> {
   const capaPath = `${prefixoImpressao(dono, arquivos.pasta)}capa.pdf`;
   const mioloPath = `${prefixoImpressao(dono, arquivos.pasta)}miolo.pdf`;
 
-  const jaExiste = await prisma.pedidoImpressao.findFirst({ where: { capaPath }, select: { numero: true } });
-  if (jaExiste) return { numero: numeroDoPedidoImpressao(jaExiste.numero) };
+  // Envio repetido (duplo clique, recarregou a página): devolve o pedido que já existe, e o link de pagamento se ainda estiver em aberto.
+  const jaExiste = await prisma.pedidoImpressao.findFirst({ where: { capaPath }, select: { numero: true, pagamentoStatus: true, asaasInvoiceUrl: true } });
+  if (jaExiste) return { numero: numeroDoPedidoImpressao(jaExiste.numero), pagamentoUrl: jaExiste.pagamentoStatus === "aguardando" ? (jaExiste.asaasInvoiceUrl ?? undefined) : undefined };
 
   let capaBytes: number | null;
   let mioloBytes: number | null;
@@ -114,6 +128,19 @@ async function registrarPedido(
 
   const resolvida = kit ? { campos: { cepEntrega: null, freteCentavos: null, freteServico: null } } : await resolverEntrega(dados, entrega);
   if ("error" in resolvida) return { error: resolvida.error };
+
+  // Pedido avulso (não é de kit): o valor é cobrado aqui, então CEP e frete escolhido, documento de quem paga e preço fechado são obrigatórios.
+  let cobranca: { documento: string; forma: "pix" | "cartao"; total: number; tokenPagina: string } | null = null;
+  if (!kit) {
+    if (!pagamento || (pagamento.forma !== "pix" && pagamento.forma !== "cartao")) return { error: "Escolha a forma de pagamento: Pix ou cartão." };
+    const documento = String(pagamento.documento ?? "").replace(/\D/g, "");
+    if (!(documento.length === 11 ? validarCpf(documento) : documento.length === 14 ? validarCnpj(documento) : false)) return { error: "Informe um CPF ou CNPJ válido para o pagamento." };
+    const preco = calcularPrecoImpressao(dados);
+    if (!preco.ok) return { error: "Não foi possível calcular o valor do pedido. Confira as especificações do livro." };
+    const frete = resolvida.campos.freteCentavos;
+    if (frete == null) return { error: "Informe o CEP de entrega, clique em Calcular frete e escolha uma opção para continuar." };
+    cobranca = { documento, forma: pagamento.forma, total: preco.totalCentavos + frete, tokenPagina: crypto.randomBytes(24).toString("base64url") };
+  }
 
   const token = crypto.randomBytes(32).toString("hex");
   const nomeSeguro = (nome: string, padrao: string) => (String(nome ?? "").trim() || padrao).slice(0, 200);
@@ -143,6 +170,7 @@ async function registrarPedido(
       acabamentos: [],
       observacoes: dados.observacoes || null,
       ...resolvida.campos,
+      ...(cobranca ? { pagamentoStatus: "aguardando", formaPagamento: cobranca.forma, valorCentavos: cobranca.total, token: cobranca.tokenPagina } : {}),
       capaPath,
       capaNome: nomeSeguro(arquivos.capaNome, "capa.pdf"),
       capaBytes,
@@ -161,6 +189,31 @@ async function registrarPedido(
   }
 
   const numeroTexto = numeroDoPedidoImpressao(pedido.numero);
+
+  // Pedido avulso: cria a cobrança na Asaas e devolve o link de pagamento. A equipe só é avisada quando o pagamento for confirmado.
+  if (cobranca) {
+    const desfazer = async (mensagem: string) => {
+      await prisma.pedidoImpressao.delete({ where: { id: pedido.id } }).catch(() => undefined);
+      return { error: mensagem };
+    };
+    const customerId = await criarOuBuscarCliente({ nome: remetente.nome, cpf: cobranca.documento, email: remetente.email, telefone: telefoneParaAsaas(remetente.telefone ?? "") });
+    if (!customerId) return desfazer("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://autoresdobrasil.com.br";
+    const base = {
+      customerId,
+      valueCentavos: cobranca.total,
+      billingType: cobranca.forma === "pix" ? ("PIX" as const) : ("CREDIT_CARD" as const),
+      description: `Impressão de livro ${numeroTexto} - ${dados.titulo}`.slice(0, 500),
+      externalReference: `impressao-${pedido.id}`,
+    };
+    let cob = await criarCobrancaContrato({ ...base, successUrl: `${siteUrl}/imprimir/obrigado?i=${cobranca.tokenPagina}` });
+    // Se a Asaas recusar o endereço de retorno, cria sem ele.
+    if (!cob) cob = await criarCobrancaContrato({ ...base, successUrl: "" });
+    if (!cob) return desfazer("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
+    await prisma.pedidoImpressao.update({ where: { id: pedido.id }, data: { asaasPaymentId: cob.id, asaasInvoiceUrl: cob.invoiceUrl } });
+    return { numero: numeroTexto, pagamentoUrl: cob.invoiceUrl };
+  }
+
   const linhas = linhasDoPedido(pedido, kit);
   const links = linksDoPedido(token);
 
@@ -189,7 +242,7 @@ async function registrarPedido(
   return { numero: numeroTexto };
 }
 
-export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpressao, arquivos: Arquivos, entrega?: EntregaPedido): Promise<{ error?: string; numero?: string }> {
+export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpressao, arquivos: Arquivos, entrega?: EntregaPedido, pagamento?: PagamentoPedido): Promise<{ error?: string; numero?: string; pagamentoUrl?: string }> {
   const author = await requireAuthor();
   if (author.status !== "ativo") return { error: "Sua conta precisa estar ativa para pedir impressão." };
 
@@ -202,7 +255,7 @@ export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpres
 
   if (!/^[a-f0-9]{32}$/.test(arquivos.pasta)) return { error: "Envio inválido. Escolha os arquivos novamente." };
 
-  const r = await registrarPedido({ authorId: author.id, nome: author.nome, email: author.email, telefone: null }, author.id, dados, arquivos, undefined, entrega);
+  const r = await registrarPedido({ authorId: author.id, nome: author.nome, email: author.email, telefone: null }, author.id, dados, arquivos, undefined, entrega, pagamento);
   if (r.numero) revalidatePath("/painel");
   return r;
 }
@@ -239,8 +292,9 @@ export async function enviarPedidoImpressaoPublico(
   especificacoes: EspecificacoesImpressao,
   contato: ContatoPublico,
   arquivos: { sessao: SessaoEnvioPublico; capaNome: string; mioloNome: string },
-  entrega?: EntregaPedido
-): Promise<{ error?: string; numero?: string }> {
+  entrega?: EntregaPedido,
+  pagamento?: PagamentoPedido
+): Promise<{ error?: string; numero?: string; pagamentoUrl?: string }> {
   if (!sessaoEnvioPublicoValida(arquivos.sessao)) return { error: "O envio expirou. Recarregue a página e envie os arquivos de novo." };
 
   const erroContato = validarContato(contato);
@@ -262,7 +316,8 @@ export async function enviarPedidoImpressaoPublico(
     dados,
     { pasta: arquivos.sessao.pasta, capaNome: arquivos.capaNome, mioloNome: arquivos.mioloNome },
     undefined,
-    entrega
+    entrega,
+    pagamento
   );
 }
 
@@ -386,7 +441,7 @@ export async function enviarPedidoImpressaoKit(
   kitToken: string,
   campos: { titulo: string; temIsbn: boolean; isbn: string; observacoes: string; paginas: number },
   arquivos: { sessao: SessaoEnvioPublico; capaNome: string; mioloNome: string }
-): Promise<{ error?: string; numero?: string }> {
+): Promise<{ error?: string; numero?: string; pagamentoUrl?: string }> {
   if (!sessaoEnvioPublicoValida(arquivos.sessao)) return { error: "O envio expirou. Recarregue a página e envie os arquivos de novo." };
   const carregado = await carregarKitParaImpressao(kitToken);
   if ("error" in carregado) return { error: carregado.error };

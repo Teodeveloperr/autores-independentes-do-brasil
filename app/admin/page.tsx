@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCurrentAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { buscarSaldoAsaas } from "@/lib/asaas";
+import { PAGAMENTOS_ESCONDIDOS } from "@/lib/impressao";
 import AdminLoginGate from "@/components/admin/AdminLoginGate";
 import AdminApp from "@/components/admin/AdminApp";
 
@@ -115,7 +116,9 @@ export default async function AdminPage() {
       select: { id: true, titulo: true, ebookStatus: true, ebookPaginas: true, ebookErro: true, ebookAtualizadoEm: true, author: { select: { nome: true } }, _count: { select: { acessosEbook: true } } },
     }),
     // Sem o hash do token nem os caminhos dos PDFs: os arquivos abrem por uma rota própria só do admin.
+    // Só entram no painel os pedidos com pagamento confirmado (ou isentos: antigos e de kit). Os "aguardando" ficam escondidos.
     prisma.pedidoImpressao.findMany({
+      where: { pagamentoStatus: { notIn: [...PAGAMENTOS_ESCONDIDOS] } },
       orderBy: { createdAt: "desc" },
       omit: { tokenHash: true, capaPath: true, mioloPath: true },
       include: { author: { select: { nome: true, email: true } }, pedidoKit: { select: { numero: true, kit: true } } },

@@ -570,6 +570,8 @@ export type PedidoImpressaoEmailInfo = {
   observacoes: string | null;
   capa: { nome: string; tamanho: string; url: string };
   miolo: { nome: string; tamanho: string; url: string };
+  /** Pedido já pago pelo site: muda os títulos e o texto dos e-mails. */
+  pago?: boolean;
 };
 
 function tabelaEspecificacoes(linhas: Array<[string, string]>): string {
@@ -587,10 +589,10 @@ export async function sendPedidoImpressaoEquipeEmail(info: PedidoImpressaoEmailI
     from: EMAIL_FROM,
     to: EMAIL_CONTATO,
     replyTo: info.autorEmail,
-    subject: `[Impressão] Pedido ${info.numeroTexto}: ${info.especificacoes[0]?.[1] ?? ""}`.slice(0, 200),
+    subject: `[Impressão] ${info.pago ? "Pedido PAGO" : "Pedido"} ${info.numeroTexto}: ${info.especificacoes[0]?.[1] ?? ""}`.slice(0, 200),
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; color: #262626;">
-        <h2 style="color: #002776;">Novo pedido de impressão ${escaparHtml(info.numeroTexto)}</h2>
+        <h2 style="color: #002776;">Novo pedido de impressão ${info.pago ? "PAGO " : ""}${escaparHtml(info.numeroTexto)}</h2>
         <p><b>Autor(a):</b> ${escaparHtml(info.autorNome)} (${escaparHtml(info.autorEmail)}${info.autorTelefone ? `, ${escaparHtml(info.autorTelefone)}` : ""})</p>
         ${tabelaEspecificacoes(info.especificacoes)}
         ${info.observacoes ? `<p><b>Observações do autor:</b></p><p style="white-space: pre-wrap; background:#F6F6F6; padding:12px; border-radius:8px;">${escaparHtml(info.observacoes)}</p>` : ""}
@@ -604,17 +606,16 @@ export async function sendPedidoImpressaoEquipeEmail(info: PedidoImpressaoEmailI
 }
 
 /** Confirmação para o autor de que o pedido de impressão foi recebido. */
-export async function sendPedidoImpressaoAutorEmail(to: string, info: Pick<PedidoImpressaoEmailInfo, "numeroTexto" | "autorNome" | "especificacoes">) {
+export async function sendPedidoImpressaoAutorEmail(to: string, info: Pick<PedidoImpressaoEmailInfo, "numeroTexto" | "autorNome" | "especificacoes" | "pago">) {
   await resend.emails.send({
     from: EMAIL_FROM,
     to,
-    subject: `Recebemos o seu pedido de impressão ${info.numeroTexto}`,
+    subject: info.pago ? `Pagamento confirmado: pedido de impressão ${info.numeroTexto}` : `Recebemos o seu pedido de impressão ${info.numeroTexto}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; color: #262626;">
         <h1 style="color: #002776; font-size: 22px;">Pedido de impressão recebido</h1>
         <p style="font-size: 15px; line-height: 1.6;">
-          Olá, ${escaparHtml(info.autorNome)}. Recebemos o seu pedido <b>${escaparHtml(info.numeroTexto)}</b> com os arquivos de capa e miolo.
-          Nossa equipe vai conferir as informações e entrar em contato por este e-mail com o orçamento e os próximos passos.
+          Olá, ${escaparHtml(info.autorNome)}. ${info.pago ? `Recebemos o pagamento do seu pedido <b>${escaparHtml(info.numeroTexto)}</b>, com os arquivos de capa e miolo. Nossa equipe vai conferir os arquivos e entrar em contato por este e-mail com a prova e os próximos passos.` : `Recebemos o seu pedido <b>${escaparHtml(info.numeroTexto)}</b> com os arquivos de capa e miolo. Nossa equipe vai conferir as informações e entrar em contato por este e-mail com o orçamento e os próximos passos.`}
         </p>
         ${tabelaEspecificacoes(info.especificacoes)}
         <p style="font-size: 13px; color: #666; margin-top: 16px;">Você acompanha a situação do pedido no painel, em "Imprimir meu livro".</p>

@@ -13,6 +13,7 @@ import { cancelarRepasseCearaEstornado, registrarPagamentoCeara } from "@/lib/co
 import { marcarPedidoKitPago, registrarPagamentoKit } from "@/lib/kitsServico";
 import { marcarInscricaoPremioEstornada, registrarPagamentoPremio } from "@/lib/premioPagamento";
 import { marcarInscricaoPremioNacionalEstornada, registrarPagamentoPremioNacional } from "@/lib/premioNacionalPagamento";
+import { marcarPedidoImpressaoEstornado, registrarPagamentoImpressao } from "@/lib/impressaoPagamento";
 import { ehEbook } from "@/lib/ebook";
 import { entregarEbooksDoPedido, repassarEbooksDisponiveis, revogarEbooksDoPedido } from "@/lib/pedidoEbook";
 import { valorParceiroPremiumPlusCentavos, CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
@@ -253,6 +254,10 @@ export async function POST(request: NextRequest) {
     if (await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
+    // E para o pedido de impressão de livro pago pelo site.
+    if (await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
     // Parcela futura de uma compra parcelada atrasar não revoga acesso — a cobrança já foi
     // "vendida" por inteiro, é assunto entre o autor, o banco e a Asaas, não motivo pra
     // derrubar o autor pro Iniciante (diferente de uma assinatura recorrente de verdade).
@@ -315,6 +320,11 @@ export async function POST(request: NextRequest) {
     const inscricaoNacionalEstornada = await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } });
     if (inscricaoNacionalEstornada) {
       await marcarInscricaoPremioNacionalEstornada(inscricaoNacionalEstornada.id, evento);
+      return NextResponse.json({ received: true }, { status: 200 });
+    }
+    const pedidoImpressaoEstornado = await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } });
+    if (pedidoImpressaoEstornado) {
+      await marcarPedidoImpressaoEstornado(pedidoImpressaoEstornado.id, evento);
       return NextResponse.json({ received: true }, { status: 200 });
     }
     if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
@@ -433,6 +443,13 @@ export async function POST(request: NextRequest) {
   const inscricaoPremioNacional = await prisma.inscricaoPremioNacional.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
   if (inscricaoPremioNacional) {
     await registrarPagamentoPremioNacional(inscricaoPremioNacional.id, cobranca, evento);
+    return NextResponse.json({ received: true }, { status: 200 });
+  }
+
+  // Pedido de impressão de livro: marca como pago (só então aparece para a equipe), avisa a equipe e libera o repasse de 50%.
+  const pedidoImpressao = await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
+  if (pedidoImpressao) {
+    await registrarPagamentoImpressao(pedidoImpressao.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
   }
 

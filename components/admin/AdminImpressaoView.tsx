@@ -5,6 +5,7 @@ import { atualizarStatusPedidoImpressao, gerarLinkGraficaPedidoImpressao, reenvi
 import { STATUS_IMPRESSAO, isbnLegivel, numeroDoPedidoImpressao, tamanhoLegivel } from "@/lib/impressao";
 import { KITS, kitPorId, rotuloStatusKit, valorKit, valorParceiroKitCentavos } from "@/lib/kits";
 import { linhasDeEntrega } from "@/lib/pacoteImpressao";
+import { formatarReais } from "@/lib/precoImpressao";
 import type { PedidoImpressaoAdminRow, PedidoKitAdminRow } from "./types";
 
 const card: React.CSSProperties = { background: "white", borderRadius: "10px", padding: "20px" };
@@ -20,6 +21,20 @@ const COR_STATUS_IMPRESSAO: Record<string, string> = {
   cancelado: "#999999",
 };
 const COR_STATUS_KIT: Record<string, string> = { aguardando_pagamento: "#C0392B", pago: "#009B3A", cancelado: "#999999" };
+
+/** Linhas de dinheiro do pedido (só para o admin): pagamento e repasse de 50% ao Instituto. Pedido antigo ou de kit não tem. */
+function linhasDePagamento(p: PedidoImpressaoAdminRow): Array<[string, string]> {
+  if (p.pagamentoStatus === "isento") return [];
+  const forma = p.formaPagamento === "pix" ? "Pix" : "Cartão à vista";
+  const situacao = p.pagamentoStatus === "pago" ? `pago${p.pagoEm ? ` em ${data(p.pagoEm)}` : ""}` : p.pagamentoStatus === "estornado" ? "ESTORNADO" : p.pagamentoStatus;
+  const linhas: Array<[string, string]> = [["Pagamento", `${forma}, ${p.valorCentavos != null ? formatarReais(p.valorCentavos) : "valor não registrado"} (livros + frete), ${situacao}`]];
+  if (p.repasseStatus) {
+    const valor = p.repasseValorCentavos != null ? formatarReais(p.repasseValorCentavos) : "";
+    const estado: Record<string, string> = { pendente: "pendente (sai quando o saldo ficar disponível na Asaas)", processando: "em andamento", transferido: `transferido${p.repasseEm ? ` em ${data(p.repasseEm)}` : ""}`, erro: `ERRO: ${p.repasseErro ?? "falha"} (o sistema tenta de novo)`, cancelado: "cancelado (pagamento estornado)" };
+    linhas.push(["Repasse ao Instituto (50%)", `${valor} ${estado[p.repasseStatus] ?? p.repasseStatus}`.trim() + (p.repasseErro && p.repasseStatus === "transferido" ? ` | ${p.repasseErro}` : "")]);
+  }
+  return linhas;
+}
 
 function data(d: Date): string {
   return new Date(d).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -112,6 +127,7 @@ function PedidoImpressaoCard({ p, somenteLeitura = false }: { p: PedidoImpressao
     ["Encadernação", p.encadernacao],
     ["Capa", `${p.capaPapel}, ${p.capaCor}, laminação ${p.laminacao.toLowerCase()}${p.orelhas ? ", com orelhas" : ""}`],
     ...linhasDeEntrega(p),
+    ...(somenteLeitura ? [] : linhasDePagamento(p)),
   ];
 
   return (

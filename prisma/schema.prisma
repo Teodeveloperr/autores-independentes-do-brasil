@@ -858,6 +858,28 @@ model PedidoImpressao {
   mioloNome  String
   mioloBytes Int
 
+  // Pagamento online (Asaas). "isento" = pedido antigo ou de kit da Bienal (sem cobrança aqui); "aguardando" = criado e ainda não pago
+  // (FICA ESCONDIDO do admin e da equipe); "pago" | "cancelado" (nunca pago) | "estornado".
+  pagamentoStatus      String    @default("isento")
+  formaPagamento       String?
+  // Total cobrado: livros + frete.
+  valorCentavos        Int?
+  valorLiquidoCentavos Int?
+  // Código aleatório da página de agradecimento (/imprimir/obrigado).
+  token                String?   @unique
+  asaasPaymentId       String?   @unique
+  asaasInvoiceUrl      String?
+  pagoEm               DateTime?
+  // Saldo liberado na Asaas (libera o repasse ao Instituto).
+  disponivelEm         DateTime?
+  emailPagoEnviadoEm   DateTime?
+  // Repasse de 50% do valor pago ao Instituto: "pendente" | "processando" | "transferido" | "erro" | "cancelado".
+  repasseStatus          String?
+  repasseValorCentavos   Int?
+  repasseAsaasTransferId String?
+  repasseEm              DateTime?
+  repasseErro            String?
+
   // "enviado" | "em_conferencia" | "prova_disponivel" | "aprovado" | "em_producao" | "concluido" | "cancelado"
   status    String @default("enviado")
   // Hash do token que libera o download dos arquivos pelos links do e-mail.
@@ -867,6 +889,7 @@ model PedidoImpressao {
   updatedAt DateTime @updatedAt
 
   @@index([authorId])
+  @@index([pagamentoStatus])
 }
 
 // Compra de um kit "Impressão de livros + Lançamento" na Bienal Rio 2027 (botões da home), paga

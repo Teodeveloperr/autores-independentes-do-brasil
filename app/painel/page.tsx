@@ -40,9 +40,10 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
     }),
     prisma.author.aggregate({ where: { status: "ativo" }, _max: { visualizacoes: true } }),
     prisma.pedidoImpressao.findMany({
-      where: { authorId: authorSession.id },
+      // O autor vê os pedidos pagos e os que aguardam pagamento (com o link para pagar); os cancelados por falta de pagamento somem.
+      where: { authorId: authorSession.id, pagamentoStatus: { not: "cancelado" } },
       orderBy: { createdAt: "desc" },
-      select: { id: true, numero: true, titulo: true, tiragem: true, status: true, createdAt: true },
+      select: { id: true, numero: true, titulo: true, tiragem: true, status: true, createdAt: true, pagamentoStatus: true, asaasInvoiceUrl: true },
     }),
     // Kits da Bienal comprados por este autor (logado na compra), já pagos e sem livro enviado para impressão.
     prisma.pedidoKit.findMany({
@@ -82,6 +83,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         titulo: p.titulo,
         tiragem: p.tiragem,
         status: p.status,
+        aguardandoPagamento: p.pagamentoStatus === "aguardando",
+        pagamentoUrl: p.pagamentoStatus === "aguardando" ? p.asaasInvoiceUrl : null,
         enviadoEm: p.createdAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
       }))}
       kitsPendentes={kitsPendentes.flatMap((k) => {

@@ -14,6 +14,7 @@ import {
 } from "@/app/painel/impressaoActions";
 import type { OpcaoFrete } from "@/lib/melhorEnvio";
 import { formatarCep, normalizarCep } from "@/lib/pacoteImpressao";
+import { validarCnpj, validarCpf } from "@/lib/cpf";
 import { ESPECIFICACOES_FIXAS_KIT, itensDeImpressaoDoKit } from "@/lib/kits";
 import type { SessaoEnvioPublico } from "@/lib/impressaoPublico";
 import {
@@ -249,6 +250,9 @@ export default function ImprimirView({
   const [pasta, setPasta] = useState(pastaAleatoria);
   // Frete (opcional): CEP de entrega e a cotação do Melhor Envio. Muda alguma especificação do livro, a cotação perde a validade.
   const [cep, setCep] = useState("");
+  // Pagamento (pedido avulso): forma e CPF/CNPJ de quem paga (a Asaas exige o documento).
+  const [forma, setForma] = useState<"pix" | "cartao">("pix");
+  const [documento, setDocumento] = useState("");
   type EstadoFrete = { chave: string; carregando: boolean; opcoes: OpcaoFrete[]; escolhido: string; mensagem: string };
   const [freteBruto, setFrete] = useState<EstadoFrete>({ chave: "", carregando: false, opcoes: [], escolhido: "", mensagem: "" });
   // A cotação só vale para as especificações de quando foi calculada: mudou o livro ou o CEP, ela some.
@@ -314,7 +318,12 @@ export default function ImprimirView({
     if (kit && miolo.paginas > kit.paginasMax) {
       return `O ${kit.nome} inclui livros de até ${kit.paginasMax} páginas, e o seu miolo tem ${miolo.paginas}. Reduza o livro ou fale com a nossa equipe.`;
     }
-    if (!kit && cep.trim() && !normalizarCep(cep)) return "Informe o CEP de entrega com 8 números ou deixe o campo em branco.";
+    if (!kit) {
+      if (!normalizarCep(cep)) return "Informe o CEP de entrega, clique em Calcular frete e escolha uma opção. O frete é pago junto com o pedido.";
+      if (!frete.opcoes.some((o) => o.id === frete.escolhido)) return "Clique em Calcular frete e escolha uma opção de frete para continuar.";
+      const d = documento.replace(/\D/g, "");
+      if (!(d.length === 11 ? validarCpf(d) : d.length === 14 ? validarCnpj(d) : false)) return "Informe um CPF ou CNPJ válido para o pagamento.";
+    }
     if (publico) {
       if (orc.nome.trim().length < 2) return "Informe o seu nome.";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orc.email.trim())) return "Informe um e-mail válido.";
@@ -339,6 +348,7 @@ export default function ImprimirView({
     if (!capa || !miolo) return;
     setErro("");
 
+    let indoPagar = false;
     try {
       // Sem conta: o servidor confere o anti-robô e entrega a pasta de envio assinada.
       let sessao: SessaoEnvioPublico | null = null;
@@ -380,7 +390,8 @@ export default function ImprimirView({
       await subir("miolo", miolo);
 
       setEnviando("Registrando o pedido...");
-      const entrega = !kit && cep.trim() ? { cep, servicoId: frete.escolhido } : undefined;
+      const entrega = !kit ? { cep, servicoId: frete.escolhido } : undefined;
+      const pagamento = !kit ? { documento, forma } : undefined;
       const r = kit && sessao
         ? await enviarPedidoImpressaoKit(
             kit.token,
@@ -388,10 +399,17 @@ export default function ImprimirView({
             { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }
           )
         : sessao
-        ? await enviarPedidoImpressaoPublico(e, { nome: orc.nome, email: orc.email, telefone: orc.telefone }, { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega)
-        : await enviarPedidoImpressao(e, { pasta, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega);
+        ? await enviarPedidoImpressaoPublico(e, { nome: orc.nome, email: orc.email, telefone: orc.telefone }, { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega, pagamento)
+        : await enviarPedidoImpressao(e, { pasta, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega, pagamento);
       if (r.error || !r.numero) {
         setErro(r.error ?? "Não foi possível enviar o pedido.");
+        return;
+      }
+      // Pedido avulso: segue para a página de pagamento (Pix ou cartão). Os arquivos já estão guardados; a equipe só recebe o pedido depois do pagamento.
+      if (r.pagamentoUrl) {
+        indoPagar = true;
+        setEnviando("Abrindo a página de pagamento...");
+        window.location.assign(r.pagamentoUrl);
         return;
       }
 
@@ -410,7 +428,7 @@ export default function ImprimirView({
       console.error(err);
       setErro("Falha ao enviar os arquivos. Confira a conexão e tente de novo.");
     } finally {
-      setEnviando(null);
+      if (!indoPagar) setEnviando(null);
     }
   }
 
@@ -522,7 +540,7 @@ export default function ImprimirView({
                 ))}
               </dl>
               <p style={{ margin: "12px 0 0", fontSize: "12px", color: "#555", lineHeight: 1.5 }}>
-                {opcaoFrete ? "O frete estimado está somado mais abaixo. O valor final é confirmado pela nossa equipe." : "Frete não incluído: informe o CEP abaixo para estimar, ou a nossa equipe calcula na entrega. O valor final é confirmado pela nossa equipe."}
+                {opcaoFrete ? "O total com frete, mais abaixo, é o valor que você paga." : "Frete não incluído: informe o CEP abaixo e escolha uma opção. O frete é pago junto com o pedido."}
               </p>
             </>
           ) : (
@@ -532,7 +550,7 @@ export default function ImprimirView({
       )}
       {!kit && (
         <div style={{ marginTop: "16px", paddingTop: "14px", borderTop: "1px solid #E5E5E5" }}>
-          <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#002776", marginBottom: "8px" }}>Frete (opcional)</div>
+          <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#002776", marginBottom: "8px" }}>Frete</div>
           <label htmlFor="cep-entrega" style={{ ...rotulo, fontSize: "12px" }}>CEP de entrega</label>
           <div style={{ display: "flex", gap: "8px" }}>
             <input
@@ -574,7 +592,7 @@ export default function ImprimirView({
             </div>
           )}
           <p style={{ margin: "8px 0 0", fontSize: "11px", color: "#666", lineHeight: 1.5 }}>
-            Estimativa pelo peso e tamanho dos livros. A nossa equipe confirma o valor final do frete. Sem CEP, calculamos depois.
+            Frete calculado pelo peso e pelo tamanho estimados dos livros, com a transportadora escolhida acima.
           </p>
         </div>
       )}
@@ -589,6 +607,26 @@ export default function ImprimirView({
 
   const confirmacao = (
     <>
+      {!kit && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "14px", border: "1px solid #E0E0E0", borderRadius: "8px", background: "#FAFAFA" }}>
+          <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#002776" }}>Pagamento</div>
+          <div role="radiogroup" aria-label="Forma de pagamento" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            {([["pix", "Pix"], ["cartao", "Cartão de crédito (à vista)"]] as const).map(([valor, rotuloForma]) => (
+              <label key={valor} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", padding: "10px 14px", border: forma === valor ? "2px solid #009B3A" : "1px solid #CFCFCF", borderRadius: "6px", cursor: "pointer", background: "white" }}>
+                <input type="radio" name="forma-pagamento" checked={forma === valor} onChange={() => { setForma(valor); setErro(""); }} style={{ accentColor: "#009B3A" }} />
+                {rotuloForma}
+              </label>
+            ))}
+          </div>
+          <div>
+            <label htmlFor="doc-pagamento" style={{ ...rotulo, fontSize: "12px" }}>CPF ou CNPJ de quem paga</label>
+            <input id="doc-pagamento" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Somente números" value={documento} onChange={(ev) => { setDocumento(ev.target.value.replace(/[^\d./-]/g, "")); setErro(""); }} style={{ ...campo, padding: "10px", maxWidth: "260px" }} />
+          </div>
+          <p style={{ margin: 0, fontSize: "12px", color: "#555", lineHeight: 1.5 }}>
+            O valor dos livros e o frete são pagos juntos, na página segura de pagamento. Seu pedido só chega à nossa equipe depois que o pagamento for confirmado.
+          </p>
+        </div>
+      )}
       <label style={{ display: "flex", gap: "10px", alignItems: "flex-start", fontSize: "13px", lineHeight: 1.5 }}>
         <input type="checkbox" checked={aceite} onChange={(ev) => { setAceite(ev.target.checked); setErro(""); }} style={{ width: "18px", height: "18px", marginTop: "1px", accentColor: "#009B3A" }} />
         <span>Confirmo que conferi a capa e o miolo, que tenho os direitos sobre a obra e que quero enviar estes arquivos para orçamento e impressão.</span>
@@ -681,14 +719,14 @@ export default function ImprimirView({
             <section style={{ ...card, display: "flex", flexDirection: "column", gap: "14px" }}>
               <h2 style={{ ...h2, margin: 0 }}>3. Enviar o pedido</h2>
               <p style={{ margin: 0, fontSize: "13px", color: "#555", lineHeight: 1.6 }}>
-                Ao enviar, nossa equipe recebe as especificações e os arquivos, e responde por e-mail com o orçamento e os próximos passos. Nada é cobrado agora.
+                {kit ? "Ao enviar, nossa equipe recebe as especificações e os arquivos, e responde por e-mail com o orçamento e os próximos passos. Nada é cobrado agora." : "Ao finalizar, você vai para a página de pagamento (Pix ou cartão) com o valor dos livros mais o frete. Com o pagamento confirmado, nossa equipe recebe o pedido e os arquivos e entra em contato por e-mail com a prova e os próximos passos."}
               </p>
               {confirmacao}
               {blocoErro}
               {enviando && <div role="status" style={{ fontSize: "13px", color: "#002776", fontWeight: 600 }}>{enviando}</div>}
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
                 <button type="button" onClick={enviar} disabled={!!enviando} style={{ ...botaoVerde, opacity: enviando ? 0.6 : 1 }}>
-                  {enviando ? "Enviando..." : "Finalizar pedido"}
+                  {enviando ? "Enviando..." : kit ? "Finalizar pedido" : "Pagar e finalizar pedido"}
                 </button>
                 <button type="button" onClick={() => setEtapa("formulario")} disabled={!!enviando} style={botaoBorda}>
                   Voltar e trocar os arquivos
@@ -776,7 +814,7 @@ export default function ImprimirView({
         {[
           ["1", "Configure o livro", "Formato, papel, encadernação e tiragem."],
           ["2", "Envie capa e miolo", "Folheie a pré-impressão antes de enviar."],
-          ["3", "Receba o orçamento", "Nossa equipe responde por e-mail."],
+          kit ? ["3", "Receba o orçamento", "Nossa equipe responde por e-mail."] : ["3", "Pague e acompanhe", "Pix ou cartão, com o frete junto."],
         ].map(([n, titulo, texto]) => (
           <div key={n} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
             <div style={{ flex: "0 0 34px", height: "34px", borderRadius: "50%", background: "#FFDF00", color: "#002776", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{n}</div>
@@ -919,10 +957,10 @@ export default function ImprimirView({
                 Visualizar pré-impressão
               </button>
               <button type="button" onClick={enviar} disabled={!!enviando} style={{ ...botaoVerde, opacity: enviando ? 0.6 : 1 }}>
-                {enviando ? "Enviando..." : "Finalizar pedido"}
+                {enviando ? "Enviando..." : kit ? "Finalizar pedido" : "Pagar e finalizar pedido"}
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: "12px", color: "#555" }}>Na pré-impressão você folheia a capa e o miolo e também pode finalizar o pedido de lá. Nada é cobrado agora: o orçamento chega por e-mail.</p>
+            <p style={{ margin: 0, fontSize: "12px", color: "#555" }}>Na pré-impressão você folheia a capa e o miolo e também pode finalizar o pedido de lá.{kit ? " Nada é cobrado agora: o orçamento chega por e-mail." : " O pagamento é feito em seguida, na página segura da Asaas."}</p>
           </section>
         </div>
 
@@ -931,9 +969,19 @@ export default function ImprimirView({
           <div style={card}>
             <h2 style={{ ...h2, fontSize: "15px", marginBottom: "10px" }}>Depois do envio</h2>
             <ol style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", lineHeight: 1.7, color: "#444" }}>
-              <li>Nossa equipe confere o pedido e os arquivos.</li>
-              <li>Você recebe o orçamento por e-mail.</li>
-              <li>Com a sua aprovação, o livro segue para a gráfica.</li>
+              {kit ? (
+                <>
+                  <li>Nossa equipe confere o pedido e os arquivos.</li>
+                  <li>Você recebe o orçamento por e-mail.</li>
+                  <li>Com a sua aprovação, o livro segue para a gráfica.</li>
+                </>
+              ) : (
+                <>
+                  <li>Você paga o valor dos livros mais o frete (Pix ou cartão).</li>
+                  <li>Com o pagamento confirmado, nossa equipe confere o pedido e os arquivos.</li>
+                  <li>Você recebe a prova por e-mail e, com a sua aprovação, o livro segue para a gráfica.</li>
+                </>
+              )}
             </ol>
           </div>
         </aside>
@@ -962,8 +1010,11 @@ export default function ImprimirView({
                     <td style={{ padding: "10px", borderBottom: "1px solid #F0F0F0", whiteSpace: "nowrap" }}>{p.enviadoEm}</td>
                     <td style={{ padding: "10px", borderBottom: "1px solid #F0F0F0" }}>
                       <span style={{ background: p.status === "cancelado" ? "#FDEDEC" : "#EAF0FB", color: p.status === "cancelado" ? "#A93226" : "#002776", fontSize: "12px", fontWeight: 700, padding: "4px 10px", borderRadius: "12px", whiteSpace: "nowrap" }}>
-                        {STATUS_IMPRESSAO[p.status] ?? p.status}
+                        {p.aguardandoPagamento ? "Aguardando pagamento" : (STATUS_IMPRESSAO[p.status] ?? p.status)}
                       </span>
+                      {p.aguardandoPagamento && p.pagamentoUrl && (
+                        <a href={p.pagamentoUrl} style={{ marginLeft: "8px", fontSize: "12px", fontWeight: 600, color: "#009B3A", textDecoration: "underline" }}>Pagar</a>
+                      )}
                     </td>
                   </tr>
                 ))}

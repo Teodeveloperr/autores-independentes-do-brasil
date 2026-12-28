@@ -19,6 +19,17 @@ export const IMPRESSAO_MAX_PAGINAS = 2000;
 export const IMPRESSAO_MIN_TIRAGEM = TIRAGEM_MINIMA;
 export const IMPRESSAO_MAX_TIRAGEM = TIRAGEM_MAXIMA;
 
+/** Parte do valor pago (livros + frete) que vai por Pix ao Instituto: 50%. Os outros 50% ficam com a plataforma, que também arca com a tarifa da Asaas. */
+export const IMPRESSAO_REPASSE_PERCENTUAL = 50;
+
+/** Repasse ao Instituto, em centavos, sobre o valor PAGO (arredonda para baixo). */
+export function repasseInstitutoImpressaoCentavos(valorPagoCentavos: number): number {
+  return Math.floor((valorPagoCentavos * IMPRESSAO_REPASSE_PERCENTUAL) / 100);
+}
+
+/** Pedido ainda sem pagamento confirmado: fica escondido do admin e da equipe. ("isento" = pedido antigo ou de kit: aparece.) */
+export const PAGAMENTOS_ESCONDIDOS = ["aguardando", "cancelado"] as const;
+
 /** Rótulo de cada situação do pedido, como o autor vê no painel. */
 export const STATUS_IMPRESSAO: Record<string, string> = {
   enviado: "Enviado",

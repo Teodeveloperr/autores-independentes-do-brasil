@@ -8,6 +8,7 @@ import { repassarPagamentosPernambucoDisponiveis } from "@/lib/contratoPernambuc
 import { repassarPagamentosCearaDisponiveis } from "@/lib/contratoCeara/repasse";
 import { cancelarInscricoesPremioAbandonadas, repassarInscricoesPremioDisponiveis } from "@/lib/premioPagamento";
 import { cancelarInscricoesPremioNacionalAbandonadas, repassarInscricoesPremioNacionalDisponiveis } from "@/lib/premioNacionalPagamento";
+import { cancelarPedidosImpressaoAbandonados, limparPedidosImpressaoNaoPagos, repassarPedidosImpressaoDisponiveis } from "@/lib/impressaoPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
 import { sendPlanoParceladoVencendoEmail } from "@/lib/email";
@@ -103,6 +104,11 @@ export async function GET(request: Request) {
   const inscricoesPremioCanceladas = await cancelarInscricoesPremioAbandonadas();
   const repassesPremioNacional = await repassarInscricoesPremioNacionalDisponiveis();
   const inscricoesPremioNacionalCanceladas = await cancelarInscricoesPremioNacionalAbandonadas();
+
+  // Pedido de impressão de livro pago pelo site: repasse de 50% ao Instituto, cobranças abandonadas e arquivos de pedidos nunca pagos.
+  const repassesImpressao = await repassarPedidosImpressaoDisponiveis();
+  const pedidosImpressaoCancelados = await cancelarPedidosImpressaoAbandonados();
+  const pedidosImpressaoLimpos = await limparPedidosImpressaoNaoPagos();
 
   // Pedidos criados no checkout mas nunca pagos (a pessoa desistiu antes de concluir o
   // pagamento) — cancela a cobrança de verdade na Asaas (senão a fatura continua válida e
@@ -240,6 +246,10 @@ export async function GET(request: Request) {
     repassesPremioNacionalProcessados: repassesPremioNacional.processados,
     repassesPremioNacionalLiberados: repassesPremioNacional.liberados,
     inscricoesPremioNacionalCanceladas,
+    repassesImpressaoProcessados: repassesImpressao.processados,
+    repassesImpressaoLiberados: repassesImpressao.liberados,
+    pedidosImpressaoCancelados,
+    pedidosImpressaoLimpos,
     pedidosCancelados,
     cadastrosPendentesLimpos: cadastrosAbandonados.length,
     planosAdminVencidos: planosAdminVencidos.length,
