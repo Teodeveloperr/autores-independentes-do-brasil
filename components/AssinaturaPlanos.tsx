@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { iniciarAssinatura, type AssinarState } from "@/app/assinatura/actions";
-import { PLANOS_PAGOS, CICLO_MESES, valorCicloCentavos, parcelasDisponiveis, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME, type CicloAssinatura, type MetodoPagamentoPlano } from "@/lib/plans";
+import { PLANOS_PAGOS, CICLO_MESES, valorCicloCentavos, parcelasDisponiveisPlano, PARCELAS_MAX_PLANO_UNICO, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME, type CicloAssinatura, type MetodoPagamentoPlano } from "@/lib/plans";
 import OpcoesPagamentoPremiumPlus, { rotuloConfirmarPremiumPlus } from "./OpcoesPagamentoPremiumPlus";
+import OpcoesPagamentoNacional, { rotuloConfirmarNacional } from "./OpcoesPagamentoNacional";
 import { buscarEnderecoPorCep } from "@/lib/cep";
 import AssinaturaPremiumPopup from "./AssinaturaPremiumPopup";
 
@@ -36,7 +37,7 @@ function PlanoPagoCard({
   planoParceladoAte,
   notaDesconto,
 }: {
-  slug: "essencial" | "premium" | "premiumPlus";
+  slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus";
   ciclo: CicloAssinatura;
   destaqueLabel?: string;
   elevado?: boolean;
@@ -57,7 +58,8 @@ function PlanoPagoCard({
   const plano = PLANOS_PAGOS[slug];
   // Premium+ só existe no ciclo anual — ignora o ciclo global (o seletor de ciclo no topo
   // não se aplica a esse card) e sempre calcula/cobra no anual.
-  const ciclo2 = slug === "premiumPlus" ? "anual" : ciclo;
+  const unico = slug === "premiumNacional";
+  const ciclo2 = slug === "premiumPlus" || unico ? "anual" : ciclo;
   const meses = CICLO_MESES[ciclo2];
   const totalCiclo = valorCicloCentavos(plano, ciclo2);
   const jaAssinante = planoAtual === plano.nome;
@@ -68,8 +70,9 @@ function PlanoPagoCard({
   // Parcelas do cartão: a pessoa escolhe de 1 até `meses`; se a seleção guardada não
   // existir mais nas opções do ciclo atual (trocou de ciclo depois de escolher), o
   // Math.min cai pro máximo válido em vez de sumir a seleção.
-  const parcelasOpcoes = parcelasDisponiveis(ciclo2);
-  const parcelasSelecionadas = Math.min(parcelasEscolhidas ?? meses, meses);
+  const parcelasOpcoes = parcelasDisponiveisPlano(slug, ciclo2);
+  const maxParcelas = unico ? (PARCELAS_MAX_PLANO_UNICO.premiumNacional ?? 6) : meses;
+  const parcelasSelecionadas = Math.min(parcelasEscolhidas ?? maxParcelas, maxParcelas);
   const valorParcelaCentavos = Math.round(totalCiclo / parcelasSelecionadas);
   // Oferta do Premium+ (Pix e cartão à vista): o cabeçalho do card já mostra o preço com desconto.
   const ofertaPP = slug === "premiumPlus" ? descontoPlanoPercentual("premiumPlus", "anual", "pix") : 0;
@@ -111,7 +114,14 @@ function PlanoPagoCard({
       )}
       <div>
         <div style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px" }}>{plano.nome}</div>
-        {ofertaPP > 0 ? (
+        {unico ? (
+          <>
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#002776" }}>{brl(totalCiclo)}</div>
+            <p style={{ fontSize: "13px", color: "#666", marginTop: "8px" }}>
+              Pagamento único, válido por 12 meses. Cartão em até {maxParcelas}x ou Pix à vista.
+            </p>
+          </>
+        ) : ofertaPP > 0 ? (
           <>
             <div style={{ display: "inline-block", background: "#111", color: "#FFDF00", fontSize: "12px", fontWeight: 700, padding: "4px 10px", borderRadius: "12px", marginBottom: "6px" }}>
               🖤 {PREMIUM_PLUS_OFERTA_NOME}: {ofertaPP}% OFF no Pix ou cartão à vista
@@ -187,6 +197,9 @@ function PlanoPagoCard({
           )}
           <input type="hidden" name="planoSlug" value={slug} />
           <input type="hidden" name="ciclo" value={ciclo2} />
+          {unico && (
+            <OpcoesPagamentoNacional metodo={metodoPP} onEscolher={setMetodoPP} parcelas={parcelasSelecionadas} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
+          )}
           {slug === "premiumPlus" && (
             <OpcoesPagamentoPremiumPlus metodo={metodoPP} onEscolher={setMetodoPP} parcelas={parcelasSelecionadas} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
           )}
@@ -197,7 +210,7 @@ function PlanoPagoCard({
             required
             style={{ width: "100%", padding: "10px", border: "1px solid #DDD", borderRadius: "4px", fontSize: "13px", marginBottom: "10px" }}
           />
-          {(slug === "premiumPlus" ? metodoPP === "cartao" : metodoEscolhido === "cartao") && (
+          {!unico && (slug === "premiumPlus" ? metodoPP === "cartao" : metodoEscolhido === "cartao") && (
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
               <input
                 name="telefone"
@@ -235,7 +248,19 @@ function PlanoPagoCard({
               />
             </div>
           )}
-          {slug === "premiumPlus" ? (
+          {unico ? (
+            <>
+              <input type="hidden" name="metodoPagamento" value={metodoPP ?? ""} />
+              <input type="hidden" name="parcelas" value={parcelasSelecionadas} />
+              <button
+                type="submit"
+                disabled={pending || !metodoPP}
+                style={{ width: "100%", background: metodoPP ? "#009B3A" : "#BBB", color: "white", padding: "14px", fontWeight: 700, borderRadius: "6px", border: "none", fontSize: "14px", opacity: pending ? 0.7 : 1 }}
+              >
+                {pending ? "..." : rotuloConfirmarNacional(metodoPP, parcelasSelecionadas)}
+              </button>
+            </>
+          ) : slug === "premiumPlus" ? (
             <>
               <input type="hidden" name="metodoPagamento" value={metodoPP ?? ""} />
               <input type="hidden" name="parcelas" value={parcelasSelecionadas} />
@@ -421,7 +446,7 @@ export default function AssinaturaPlanos({
         />
 
         <PlanoPagoCard
-          slug="premium"
+          slug="premiumNacional"
           notaDesconto
           ciclo={ciclo}
           isLoggedIn={isLoggedIn}
@@ -433,6 +458,7 @@ export default function AssinaturaPlanos({
             "Destaque nas páginas de Autores e Livros",
             "Destaque na página inicial",
             "Selo de perfil verificado",
+            "Participação em até 2 bienais: 2h em cada uma, ou 4h em uma só",
             "Desconto de 10%* em bienais",
             "Relatório de vendas detalhado",
             "Prioridade no suporte",
@@ -449,7 +475,7 @@ export default function AssinaturaPlanos({
           planoAtual={planoAtual}
           planoParceladoAte={planoParceladoAte ?? null}
           recursos={[
-            "Tudo do Autor Premium",
+            "Tudo do Autor Premium Nacional",
             "Card exclusivo no Instagram do coletivo",
             "2 horas de participação em uma Bienal de 2027",
             "Acesso ao Grupo Premium exclusivo",

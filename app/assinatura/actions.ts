@@ -7,7 +7,7 @@ import { cancelarAssinaturaMp } from "@/lib/mercadoPago";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas } from "@/lib/asaas";
 import { criarAssinaturaAsaasParaAutor, criarAssinaturaPixAutomatico, criarCobrancaParceladaParaAutor } from "@/lib/assinatura";
 import { validarCpf } from "@/lib/cpf";
-import { PLANOS_PAGOS, CICLO_MESES, valorPlanoPorMetodoCentavos, parcelasDisponiveis, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
+import { PLANOS_PAGOS, PLANOS_VENDIDOS, CICLO_MESES, valorPlanoPorMetodoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export type AssinarState = { error?: string; pixQrCode?: { payload: string; image: string } } | undefined;
@@ -58,11 +58,17 @@ export async function iniciarAssinatura(_prev: AssinarState, formData: FormData)
   }
 
   const planoSlug = formData.get("planoSlug") as PlanoPagoSlug;
-  const ciclo = (formData.get("ciclo") as CicloAssinatura) || "mensal";
+  const unico = ehPlanoPagamentoUnico(planoSlug);
+  // Plano de pagamento único vale por 12 meses: o ciclo é sempre o anual, o que vem do formulário não conta.
+  const ciclo = unico ? "anual" : ((formData.get("ciclo") as CicloAssinatura) || "mensal");
 
   const plano = PLANOS_PAGOS[planoSlug];
   if (!plano || !CICLO_MESES[ciclo]) {
     return { error: "Plano ou ciclo inválido." };
+  }
+  // O Autor Premium (antigo) não é mais vendido: só continua para quem já assina.
+  if (!PLANOS_VENDIDOS.includes(planoSlug)) {
+    return { error: "Esse plano não está mais disponível. Escolha o Autor Premium Nacional." };
   }
   if (planoSlug === "premiumPlus" && ciclo !== "anual") {
     return { error: "O plano Premium+ está disponível apenas no ciclo anual." };
@@ -82,10 +88,32 @@ export async function iniciarAssinatura(_prev: AssinarState, formData: FormData)
     return { error: "O parcelamento no cartão está disponível apenas nos ciclos semestral e anual." };
   }
 
+  const parcelasOpcoes = parcelasDisponiveisPlano(planoSlug, ciclo);
   const parcelasEscolhidas = Number(formData.get("parcelas"));
-  const installmentCount = parcelasDisponiveis(ciclo).includes(parcelasEscolhidas) ? parcelasEscolhidas : CICLO_MESES[ciclo];
+  const installmentCount = parcelasOpcoes.includes(parcelasEscolhidas) ? parcelasEscolhidas : parcelasOpcoes[parcelasOpcoes.length - 1];
 
   await cancelarAssinaturaAtiva(author);
+
+  // Plano de pagamento único (Premium Nacional): Pix à vista ou cartão em 1x até 6x, sem renovação automática.
+  if (unico) {
+    let urlPagamento: string;
+    try {
+      urlPagamento = await criarCobrancaParceladaParaAutor({
+        authorId: author.id,
+        authorEmail: author.email,
+        authorNome: author.nome,
+        cpf,
+        planoNome: plano.nome,
+        ciclo,
+        valorCentavos,
+        installmentCount: metodoPagamento === "parcelado" ? installmentCount : 1,
+        formaUnica: metodoPagamento === "pix" ? "pix" : "cartao",
+      });
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Não foi possível iniciar o pagamento. Tente novamente em instantes." };
+    }
+    redirect(urlPagamento);
+  }
 
   if (metodoPagamento === "pix") {
     try {

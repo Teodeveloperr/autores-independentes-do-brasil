@@ -10,7 +10,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { validarSenha } from "@/lib/password";
 import { criarCadastroPendenteAssinatura, criarCadastroPendente, criarCadastroPendenteParcelado } from "@/lib/assinatura";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas } from "@/lib/asaas";
-import { PLANOS_PAGOS, valorPlanoPorMetodoCentavos, CICLO_MESES, parcelasDisponiveis, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
+import { PLANOS_PAGOS, PLANOS_VENDIDOS, valorPlanoPorMetodoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
 import { verificarTurnstile } from "@/lib/turnstile";
 import { emailSchema, senhaNovaSchema, cpfSchema, textoSchema, primeiroErroZod } from "@/lib/validation";
 
@@ -104,20 +104,29 @@ export async function createAccount(
     return { error: "CPF inválido." };
   }
 
+  if (planId !== "free" && !PLANOS_VENDIDOS.includes(planId)) {
+    return { error: "Esse plano não está mais disponível. Escolha o Autor Premium Nacional." };
+  }
+
   if (planId === "premiumPlus" && cycle !== "anual") {
     return { error: "O plano Premium+ está disponível apenas no ciclo anual." };
   }
+
+  // Plano de pagamento único (Premium Nacional): sempre 12 meses, Pix à vista ou cartão em até 6x.
+  const unico = planId !== "free" && ehPlanoPagamentoUnico(planId);
+  if (unico) cycle = "anual";
 
   if (metodoPagamento === "parcelado" && cycle === "mensal") {
     return { error: "O parcelamento no cartão está disponível apenas nos ciclos semestral e anual." };
   }
 
+  const parcelasOpcoes = planId !== "free" ? parcelasDisponiveisPlano(planId, cycle) : [1];
   const installmentCount =
-    installmentCountEscolhido && parcelasDisponiveis(cycle).includes(installmentCountEscolhido)
+    installmentCountEscolhido && parcelasOpcoes.includes(installmentCountEscolhido)
       ? installmentCountEscolhido
-      : CICLO_MESES[cycle];
+      : parcelasOpcoes[parcelasOpcoes.length - 1];
 
-  if (planId !== "free" && metodoPagamento === "cartao") {
+  if (planId !== "free" && !unico && metodoPagamento === "cartao") {
     if (!dadosCartao?.telefone || !dadosCartao?.cep || !dadosCartao?.numero) {
       return { error: "Preencha telefone, CEP e número pra pagar com cartão." };
     }
@@ -183,6 +192,30 @@ export async function createAccount(
   // ficam guardados em PendingSignup. Assim, se a pessoa desistir antes de pagar,
   // não sobra nenhuma conta "fantasma".
   const plano = PLANOS_PAGOS[planId];
+
+  if (unico) {
+    let urlPagamento: string;
+    try {
+      ({ checkoutUrl: urlPagamento } = await criarCadastroPendenteParcelado({
+        nome: step1.nome,
+        email,
+        senhaHash,
+        generos: step1.generos,
+        cidade: step1.cidade,
+        bio: step1.bio || `Autor(a) independente do coletivo Autores Independentes do Brasil, de ${step1.cidade}.`,
+        planoSlug: planId,
+        planoNome: plano.nome,
+        ciclo: cycle,
+        valorCentavos: valorPlanoPorMetodoCentavos(planId, cycle, metodoPagamento),
+        cpf,
+        installmentCount: metodoPagamento === "parcelado" ? installmentCount : 1,
+        formaUnica: metodoPagamento === "pix" ? "pix" : "cartao",
+      }));
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Não foi possível iniciar o pagamento. Tente novamente em instantes." };
+    }
+    redirect(urlPagamento);
+  }
 
   if (metodoPagamento === "pix") {
     try {

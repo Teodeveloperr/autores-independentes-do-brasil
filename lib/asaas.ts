@@ -319,6 +319,51 @@ export async function criarCobrancaParcelada(input: {
   }
 }
 
+export type CobrancaPlanoUnicoCriada = { id: string; invoiceUrl: string; chave: string };
+
+// Cobrança única de plano (sem renovação): Pix à vista, ou cartão em 1x até N parcelas. A pessoa já escolheu
+// a forma, então a fatura hospedada só oferece ela. Devolve em "chave" o que identifica essa compra no
+// webhook: o código do parcelamento (cartão parcelado) ou, quando não há parcelamento (Pix e cartão 1x),
+// o próprio código da cobrança — é isso que fica gravado em asaasParceladoInstallmentId.
+export async function criarCobrancaPlanoUnico(input: {
+  customerId: string;
+  valueCentavos: number;
+  forma: "pix" | "cartao";
+  installmentCount: number;
+  description: string;
+  externalReference: string;
+}): Promise<CobrancaPlanoUnicoCriada | null> {
+  const accessToken = getAccessToken();
+  if (!accessToken) return null;
+  const parcelado = input.forma === "cartao" && input.installmentCount > 1;
+
+  try {
+    const res = await fetch(`${getBaseUrl()}/payments`, {
+      method: "POST",
+      headers: { access_token: accessToken, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        customer: input.customerId,
+        billingType: input.forma === "pix" ? "PIX" : "CREDIT_CARD",
+        dueDate: hoje(),
+        ...(parcelado
+          ? { installmentCount: input.installmentCount, totalValue: input.valueCentavos / 100 }
+          : { value: input.valueCentavos / 100 }),
+        description: input.description,
+        externalReference: input.externalReference,
+      }),
+    });
+    if (!res.ok) {
+      console.error("[asaas] Falha ao criar cobrança de plano:", res.status, await res.text());
+      return null;
+    }
+    const data = (await res.json()) as { id: string; invoiceUrl: string; installment?: string };
+    return { id: data.id, invoiceUrl: data.invoiceUrl, chave: data.installment ?? data.id };
+  } catch (err) {
+    console.error("[asaas] Falha ao criar cobrança de plano:", err);
+    return null;
+  }
+}
+
 export type CicloAssinaturaAsaas = "MONTHLY" | "SEMIANNUALLY" | "YEARLY";
 
 export type AssinaturaAsaasCriada = { id: string; invoiceUrl: string };

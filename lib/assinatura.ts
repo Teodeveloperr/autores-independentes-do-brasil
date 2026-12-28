@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
 import { criarAssinatura } from "@/lib/mercadoPago";
-import { criarOuBuscarCliente, criarAutorizacaoPixAutomatico, cancelarAutorizacaoPixAutomatico, criarCheckoutAssinaturaAsaas, cancelarAssinaturaAsaas, criarCobrancaParcelada, type FrequenciaPixAutomatico, type CicloAssinaturaAsaas } from "@/lib/asaas";
+import { criarOuBuscarCliente, criarAutorizacaoPixAutomatico, cancelarAutorizacaoPixAutomatico, criarCheckoutAssinaturaAsaas, cancelarAssinaturaAsaas, criarCobrancaParcelada, criarCobrancaPlanoUnico, type FrequenciaPixAutomatico, type CicloAssinaturaAsaas } from "@/lib/asaas";
 import { CICLO_MESES, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
 
 const FREQUENCIA_POR_CICLO: Record<CicloAssinatura, FrequenciaPixAutomatico> = {
@@ -243,6 +243,37 @@ export async function criarCadastroPendenteAssinatura(input: {
   return { checkoutUrl: checkout.link };
 }
 
+// Cria a cobrança única do plano. Sem "formaUnica": cartão parcelado do Premium+ (comportamento de sempre).
+// Com "formaUnica" (Premium Nacional): Pix à vista ou cartão. Em qualquer caso devolve a "chave" que
+// identifica a compra no webhook e é gravada em asaasParceladoInstallmentId (o que dá o acesso por período).
+async function cobrarPlano(input: {
+  customerId: string;
+  valorCentavos: number;
+  installmentCount: number;
+  description: string;
+  externalReference: string;
+  formaUnica?: "pix" | "cartao";
+}): Promise<{ invoiceUrl: string; chave: string } | null> {
+  if (input.formaUnica) {
+    return criarCobrancaPlanoUnico({
+      customerId: input.customerId,
+      valueCentavos: input.valorCentavos,
+      forma: input.formaUnica,
+      installmentCount: input.installmentCount,
+      description: input.description,
+      externalReference: input.externalReference,
+    });
+  }
+  const cobranca = await criarCobrancaParcelada({
+    customerId: input.customerId,
+    totalValueCentavos: input.valorCentavos,
+    installmentCount: input.installmentCount,
+    description: input.description,
+    externalReference: input.externalReference,
+  });
+  return cobranca ? { invoiceUrl: cobranca.invoiceUrl, chave: cobranca.installment } : null;
+}
+
 // Cadastro novo pagando parcelado no cartão (não é assinatura recorrente — ver
 // criarCobrancaParcelada em lib/asaas.ts). Diferente do checkout de assinatura, o
 // pagamento já é criado nessa chamada mesma (sem depender de a pessoa terminar um checkout
@@ -261,6 +292,8 @@ export async function criarCadastroPendenteParcelado(input: {
   valorCentavos: number;
   cpf: string;
   installmentCount: number;
+  /** Plano de pagamento único (Premium Nacional): "pix" cobra à vista no Pix, "cartao" em 1x até N parcelas. */
+  formaUnica?: "pix" | "cartao";
 }): Promise<{ checkoutUrl: string }> {
   const pendenteExistente = await prisma.pendingSignup.findUnique({ where: { email: input.email } });
   if (pendenteExistente) {
@@ -279,16 +312,17 @@ export async function criarCadastroPendenteParcelado(input: {
   }
 
   const externalReference = crypto.randomBytes(16).toString("hex");
-  const cobranca = await criarCobrancaParcelada({
+  const cobranca = await cobrarPlano({
     customerId,
-    totalValueCentavos: input.valorCentavos,
+    valorCentavos: input.valorCentavos,
     installmentCount: input.installmentCount,
     description: `Assinatura ${input.planoNome}`,
     externalReference,
+    formaUnica: input.formaUnica,
   });
 
   if (!cobranca) {
-    throw new Error("Não foi possível iniciar o pagamento parcelado. Tente novamente em instantes.");
+    throw new Error("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
   }
 
   await prisma.pendingSignup.create({
@@ -305,7 +339,7 @@ export async function criarCadastroPendenteParcelado(input: {
       valorCentavos: input.valorCentavos,
       cpf: input.cpf,
       asaasCustomerId: customerId,
-      asaasParceladoInstallmentId: cobranca.installment,
+      asaasParceladoInstallmentId: cobranca.chave,
     },
   });
 
@@ -385,6 +419,8 @@ export async function criarCobrancaParceladaParaAutor(input: {
   ciclo: CicloAssinatura;
   valorCentavos: number;
   installmentCount: number;
+  /** Ver criarCadastroPendenteParcelado. */
+  formaUnica?: "pix" | "cartao";
 }): Promise<string> {
   const customerId = await criarOuBuscarCliente({ nome: input.authorNome, cpf: input.cpf, email: input.authorEmail });
   if (!customerId) {
@@ -392,16 +428,17 @@ export async function criarCobrancaParceladaParaAutor(input: {
   }
 
   const externalReference = crypto.randomBytes(16).toString("hex");
-  const cobranca = await criarCobrancaParcelada({
+  const cobranca = await cobrarPlano({
     customerId,
-    totalValueCentavos: input.valorCentavos,
+    valorCentavos: input.valorCentavos,
     installmentCount: input.installmentCount,
     description: `Assinatura ${input.planoNome}`,
     externalReference,
+    formaUnica: input.formaUnica,
   });
 
   if (!cobranca) {
-    throw new Error("Não foi possível iniciar o pagamento parcelado. Tente novamente em instantes.");
+    throw new Error("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
   }
 
   await prisma.author.update({
@@ -409,7 +446,7 @@ export async function criarCobrancaParceladaParaAutor(input: {
     data: {
       cpf: input.cpf,
       asaasCustomerId: customerId,
-      asaasParceladoInstallmentId: cobranca.installment,
+      asaasParceladoInstallmentId: cobranca.chave,
       planoCiclo: input.ciclo,
       planoValorCentavos: input.valorCentavos,
       planoPendente: input.planoNome,

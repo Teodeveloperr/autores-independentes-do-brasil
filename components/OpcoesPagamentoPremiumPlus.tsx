@@ -14,7 +14,7 @@ type Props = {
   desabilitado?: boolean;
 };
 
-function Opcao({
+export function Opcao({
   selecionada,
   onClick,
   desabilitado,

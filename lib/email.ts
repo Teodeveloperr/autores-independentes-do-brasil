@@ -315,9 +315,9 @@ export async function sendPlanoParceladoVencendoEmail(
       <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
         <h1 style="color: #002776; font-size: 22px;">Seu plano está perto de vencer</h1>
         <p style="font-size: 15px; line-height: 1.6;">
-          Seu plano <b>${data.planoNome}</b> (contratado parcelado no cartão) vale até <b>${data.dataVencimento}</b>.
-          Como não é uma assinatura recorrente, ele não renova sozinho — pra continuar com acesso ao plano
-          depois dessa data, renove gerando uma nova cobrança parcelada.
+          Seu plano <b>${data.planoNome}</b> (pagamento único, sem renovação automática) vale até <b>${data.dataVencimento}</b>.
+          Pra continuar com acesso ao plano e aos benefícios, inclusive a participação nas bienais, depois dessa data,
+          renove escolhendo Pix à vista ou cartão.
         </p>
         <p style="margin-top: 32px;">
           <a href="${data.renovarUrl}"

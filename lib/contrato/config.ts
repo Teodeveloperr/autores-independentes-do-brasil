@@ -102,6 +102,7 @@ export function parcelasValidas(pacote: PacoteContrato, forma: FormaPagamentoCon
 // no cartão à vista. No cartão em 2x vale o valor de tabela. Não há desconto de Pix para quem não é assinante.
 export const DESCONTO_PLANO_PERCENTUAL: Record<string, number> = {
   "Autor Premium": 10,
+  "Autor Premium Nacional": 10,
   "Autor Premium+": 20,
 };
 
