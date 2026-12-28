@@ -487,6 +487,7 @@ export default function ImprimirView({
 
   // Valor estimado, calculado com a tabela da gráfica. No kit a impressão já está paga, então não aparece.
   const preco = kit ? null : calcularPrecoImpressao(e);
+  const opcaoFrete = frete.opcoes.find((o) => o.id === frete.escolhido);
 
   const blocoResumo = (
     <div style={card}>
@@ -521,7 +522,7 @@ export default function ImprimirView({
                 ))}
               </dl>
               <p style={{ margin: "12px 0 0", fontSize: "12px", color: "#555", lineHeight: 1.5 }}>
-                Frete não incluído: é calculado na entrega, conforme o seu endereço. O valor final é confirmado pela nossa equipe.
+                {opcaoFrete ? "O frete estimado está somado mais abaixo. O valor final é confirmado pela nossa equipe." : "Frete não incluído: informe o CEP abaixo para estimar, ou a nossa equipe calcula na entrega. O valor final é confirmado pela nossa equipe."}
               </p>
             </>
           ) : (
@@ -560,6 +561,16 @@ export default function ImprimirView({
                   <strong>{formatarReais(o.centavos)}</strong>
                 </label>
               ))}
+            </div>
+          )}
+          {opcaoFrete && preco?.ok && (
+            <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid #E5E5E5", display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 12px", fontSize: "13px", color: "#555" }}>
+              <span>Livros</span>
+              <span style={{ textAlign: "right" }}>{formatarReais(preco.totalCentavos)}</span>
+              <span>Frete ({opcaoFrete.nome})</span>
+              <span style={{ textAlign: "right" }}>{formatarReais(opcaoFrete.centavos)}</span>
+              <strong style={{ color: "#002776", fontSize: "14px" }}>Total com frete</strong>
+              <strong style={{ color: "#002776", fontSize: "20px", textAlign: "right" }}>{formatarReais(preco.totalCentavos + opcaoFrete.centavos)}</strong>
             </div>
           )}
           <p style={{ margin: "8px 0 0", fontSize: "11px", color: "#666", lineHeight: 1.5 }}>
