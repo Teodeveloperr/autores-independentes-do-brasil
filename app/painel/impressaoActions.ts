@@ -16,6 +16,7 @@ import { apagarArquivosPrivados, arquivoPrivadoEhPdf, tamanhoArquivoPrivado } fr
 import {
   IMPRESSAO_MAX_CAPA_BYTES,
   IMPRESSAO_MAX_MIOLO_BYTES,
+  IMPRESSAO_PARCELAS_MAX,
   isbnLegivel,
   normalizarIsbn,
   numeroDoPedidoImpressao,
@@ -31,7 +32,7 @@ import { emailSchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { linhasDoPedido, linksDoPedido } from "@/lib/impressaoPedido";
 import { cotarFretePedido, descreverOpcaoFrete, type ResultadoCotacao } from "@/lib/melhorEnvio";
-import { criarCobrancaContrato, criarOuBuscarCliente } from "@/lib/asaas";
+import { criarCobrancaContrato, criarCobrancaParcelada, criarOuBuscarCliente } from "@/lib/asaas";
 import { validarCnpj, validarCpf } from "@/lib/cpf";
 import { normalizarCep } from "@/lib/pacoteImpressao";
 
@@ -46,7 +47,7 @@ type Arquivos = { pasta: string; capaNome: string; mioloNome: string };
 export type EntregaPedido = { cep: string; servicoId: string };
 
 /** Pagamento escolhido na tela: CPF ou CNPJ de quem paga (a Asaas exige) e a forma (Pix ou cartão à vista). */
-export type PagamentoPedido = { documento: string; forma: "pix" | "cartao" };
+export type PagamentoPedido = { documento: string; forma: "pix" | "cartao"; parcelas?: number };
 
 /** Telefone para a Asaas: só DDD + número (10 ou 11 dígitos), sem o 55 do país; fora disso não envia. */
 function telefoneParaAsaas(telefone: string): string | undefined {
@@ -130,7 +131,7 @@ async function registrarPedido(
   if ("error" in resolvida) return { error: resolvida.error };
 
   // Pedido avulso (não é de kit): o valor é cobrado aqui, então CEP e frete escolhido, documento de quem paga e preço fechado são obrigatórios.
-  let cobranca: { documento: string; forma: "pix" | "cartao"; total: number; tokenPagina: string } | null = null;
+  let cobranca: { documento: string; forma: "pix" | "cartao"; parcelas: number; total: number; tokenPagina: string } | null = null;
   if (!kit) {
     if (!pagamento || (pagamento.forma !== "pix" && pagamento.forma !== "cartao")) return { error: "Escolha a forma de pagamento: Pix ou cartão." };
     const documento = String(pagamento.documento ?? "").replace(/\D/g, "");
@@ -139,7 +140,10 @@ async function registrarPedido(
     if (!preco.ok) return { error: "Não foi possível calcular o valor do pedido. Confira as especificações do livro." };
     const frete = resolvida.campos.freteCentavos;
     if (frete == null) return { error: "Informe o CEP de entrega, clique em Calcular frete e escolha uma opção para continuar." };
-    cobranca = { documento, forma: pagamento.forma, total: preco.totalCentavos + frete, tokenPagina: crypto.randomBytes(24).toString("base64url") };
+    // Cartão em até 3x sem juros; Pix é sempre à vista.
+    const parcelas = pagamento.forma === "cartao" ? Number(pagamento.parcelas ?? 1) : 1;
+    if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > IMPRESSAO_PARCELAS_MAX) return { error: `Escolha de 1 a ${IMPRESSAO_PARCELAS_MAX} parcelas no cartão.` };
+    cobranca = { documento, forma: pagamento.forma, parcelas, total: preco.totalCentavos + frete, tokenPagina: crypto.randomBytes(24).toString("base64url") };
   }
 
   const token = crypto.randomBytes(32).toString("hex");
@@ -170,7 +174,7 @@ async function registrarPedido(
       acabamentos: [],
       observacoes: dados.observacoes || null,
       ...resolvida.campos,
-      ...(cobranca ? { pagamentoStatus: "aguardando", formaPagamento: cobranca.forma, valorCentavos: cobranca.total, token: cobranca.tokenPagina } : {}),
+      ...(cobranca ? { pagamentoStatus: "aguardando", formaPagamento: cobranca.forma, parcelas: cobranca.parcelas, valorCentavos: cobranca.total, token: cobranca.tokenPagina } : {}),
       capaPath,
       capaNome: nomeSeguro(arquivos.capaNome, "capa.pdf"),
       capaBytes,
@@ -206,11 +210,15 @@ async function registrarPedido(
       description: `Impressão de livro ${numeroTexto} - ${dados.titulo}`.slice(0, 500),
       externalReference: `impressao-${pedido.id}`,
     };
-    let cob = await criarCobrancaContrato({ ...base, successUrl: `${siteUrl}/imprimir/obrigado?i=${cobranca.tokenPagina}` });
+    const successUrl = `${siteUrl}/imprimir/obrigado?i=${cobranca.tokenPagina}`;
+    // Cartão parcelado (2x ou 3x): a Asaas divide o total; cada parcela chega como um pagamento. Senão, cobrança única (Pix ou à vista).
+    const parcelado = { customerId, totalValueCentavos: cobranca.total, installmentCount: cobranca.parcelas, description: base.description, externalReference: base.externalReference };
+    let cob: { id: string; invoiceUrl: string; installment?: string } | null =
+      cobranca.parcelas > 1 ? await criarCobrancaParcelada({ ...parcelado, successUrl }) : await criarCobrancaContrato({ ...base, successUrl });
     // Se a Asaas recusar o endereço de retorno, cria sem ele.
-    if (!cob) cob = await criarCobrancaContrato({ ...base, successUrl: "" });
+    if (!cob) cob = cobranca.parcelas > 1 ? await criarCobrancaParcelada(parcelado) : await criarCobrancaContrato({ ...base, successUrl: "" });
     if (!cob) return desfazer("Não foi possível iniciar o pagamento. Tente novamente em instantes.");
-    await prisma.pedidoImpressao.update({ where: { id: pedido.id }, data: { asaasPaymentId: cob.id, asaasInvoiceUrl: cob.invoiceUrl } });
+    await prisma.pedidoImpressao.update({ where: { id: pedido.id }, data: { asaasPaymentId: cob.id, asaasInstallmentId: cob.installment ?? null, asaasInvoiceUrl: cob.invoiceUrl } });
     return { numero: numeroTexto, pagamentoUrl: cob.invoiceUrl };
   }
 

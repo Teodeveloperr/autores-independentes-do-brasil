@@ -121,7 +121,7 @@ export default async function AdminPage() {
       where: { pagamentoStatus: { notIn: [...PAGAMENTOS_ESCONDIDOS] } },
       orderBy: { createdAt: "desc" },
       omit: { tokenHash: true, capaPath: true, mioloPath: true },
-      include: { author: { select: { nome: true, email: true } }, pedidoKit: { select: { numero: true, kit: true } } },
+      include: { author: { select: { nome: true, email: true } }, pedidoKit: { select: { numero: true, kit: true } }, pagamentos: { orderBy: { createdAt: "asc" } } },
     }),
     // Sem CPF nem o código do link de agradecimento (o CPF fica na Asaas).
     prisma.pedidoKit.findMany({

@@ -862,12 +862,18 @@ model PedidoImpressao {
   // (FICA ESCONDIDO do admin e da equipe); "pago" | "cancelado" (nunca pago) | "estornado".
   pagamentoStatus      String    @default("isento")
   formaPagamento       String?
+  // Parcelas no cartão (1 a 3, sem juros); Pix é sempre 1.
+  parcelas             Int       @default(1)
   // Total cobrado: livros + frete.
   valorCentavos        Int?
+  // (valorLiquidoCentavos, disponivelEm e repasse* abaixo não são mais usados: cada pagamento recebido fica em PedidoImpressaoPagamento.)
   valorLiquidoCentavos Int?
   // Código aleatório da página de agradecimento (/imprimir/obrigado).
   token                String?   @unique
   asaasPaymentId       String?   @unique
+  // Cartão parcelado: id do parcelamento na Asaas (cada parcela é um pagamento próprio).
+  asaasInstallmentId   String?   @unique
+  pagamentos           PedidoImpressaoPagamento[]
   asaasInvoiceUrl      String?
   pagoEm               DateTime?
   // Saldo liberado na Asaas (libera o repasse ao Instituto).
@@ -890,6 +896,30 @@ model PedidoImpressao {
 
   @@index([authorId])
   @@index([pagamentoStatus])
+}
+
+// Cada pagamento recebido de um pedido de impressão (à vista, ou uma parcela do cartão): 50% de cada um vai por Pix ao Instituto.
+model PedidoImpressaoPagamento {
+  id       String           @id @default(cuid())
+  pedidoId String
+  pedido   PedidoImpressao  @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+
+  asaasPaymentId       String    @unique
+  formaPagamento       String
+  valorCentavos        Int
+  valorLiquidoCentavos Int?
+  disponivelEm         DateTime?
+
+  repasseValorCentavos   Int
+  // "pendente" | "processando" | "transferido" | "erro" | "cancelado" (estornado antes do repasse)
+  repasseStatus          String    @default("pendente")
+  repasseAsaasTransferId String?
+  repasseErro            String?
+  repasseEm              DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([pedidoId])
 }
 
 // Compra de um kit "Impressão de livros + Lançamento" na Bienal Rio 2027 (botões da home), paga

@@ -593,6 +593,23 @@ export async function cancelarCobranca(id: string): Promise<boolean> {
   }
 }
 
+/** Cancela um parcelamento inteiro (todas as parcelas ainda não pagas). */
+export async function cancelarParcelamento(installmentId: string): Promise<boolean> {
+  const accessToken = getAccessToken();
+  if (!accessToken) return false;
+  try {
+    const res = await fetch(`${getBaseUrl()}/installments/${installmentId}`, { method: "DELETE", headers: { access_token: accessToken, Accept: "application/json" } });
+    if (!res.ok) {
+      console.error("[asaas] Falha ao cancelar parcelamento:", res.status, await res.text());
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("[asaas] Falha ao cancelar parcelamento:", err);
+    return false;
+  }
+}
+
 export type CobrancaRecebida = { id: string; subscription: string | null; customer: string; valueCentavos: number; invoiceUrl: string; status: string; paymentDate: string | null };
 
 /**

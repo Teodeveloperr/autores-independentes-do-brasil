@@ -20,8 +20,10 @@ export default async function EquipePage() {
     where: { pagamentoStatus: { notIn: [...PAGAMENTOS_ESCONDIDOS] } },
     orderBy: { createdAt: "desc" },
     omit: { tokenHash: true, capaPath: true, mioloPath: true },
-    include: { author: { select: { nome: true, email: true } }, pedidoKit: { select: { numero: true, kit: true } } },
+    include: { author: { select: { nome: true, email: true } }, pedidoKit: { select: { numero: true, kit: true } }, pagamentos: { select: { id: true } } },
   });
+  // A equipe não vê dinheiro: tira valores, pagamentos e repasses antes de mandar os dados ao navegador.
+  const pedidosParaEquipe = pedidosImpressao.map((p) => ({ ...p, valorCentavos: null, valorLiquidoCentavos: null, repasseValorCentavos: null, repasseStatus: null, repasseErro: null, repasseAsaasTransferId: null, asaasInvoiceUrl: null, asaasPaymentId: null, asaasInstallmentId: null, token: null, pagamentos: [] }));
 
-  return <EquipeApp nome={membro ? membro.nome : "Administrador"} visualizacaoAdmin={!membro} pedidosImpressao={pedidosImpressao} />;
+  return <EquipeApp nome={membro ? membro.nome : "Administrador"} visualizacaoAdmin={!membro} pedidosImpressao={pedidosParaEquipe} />;
 }

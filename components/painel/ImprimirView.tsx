@@ -27,6 +27,7 @@ import {
   IMPRESSAO_MAX_MIOLO_BYTES,
   IMPRESSAO_MAX_TIRAGEM,
   IMPRESSAO_MIN_TIRAGEM,
+  IMPRESSAO_PARCELAS_MAX,
   isbnLegivel,
   isbnValido,
   MIOLO_CORES,
@@ -253,6 +254,7 @@ export default function ImprimirView({
   // Pagamento (pedido avulso): forma e CPF/CNPJ de quem paga (a Asaas exige o documento).
   const [forma, setForma] = useState<"pix" | "cartao">("pix");
   const [documento, setDocumento] = useState("");
+  const [parcelas, setParcelas] = useState(1);
   type EstadoFrete = { chave: string; carregando: boolean; opcoes: OpcaoFrete[]; escolhido: string; mensagem: string };
   const [freteBruto, setFrete] = useState<EstadoFrete>({ chave: "", carregando: false, opcoes: [], escolhido: "", mensagem: "" });
   // A cotação só vale para as especificações de quando foi calculada: mudou o livro ou o CEP, ela some.
@@ -391,7 +393,7 @@ export default function ImprimirView({
 
       setEnviando("Registrando o pedido...");
       const entrega = !kit ? { cep, servicoId: frete.escolhido } : undefined;
-      const pagamento = !kit ? { documento, forma } : undefined;
+      const pagamento = !kit ? { documento, forma, parcelas: forma === "cartao" ? parcelas : 1 } : undefined;
       const r = kit && sessao
         ? await enviarPedidoImpressaoKit(
             kit.token,
@@ -611,13 +613,23 @@ export default function ImprimirView({
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "14px", border: "1px solid #E0E0E0", borderRadius: "8px", background: "#FAFAFA" }}>
           <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#002776" }}>Pagamento</div>
           <div role="radiogroup" aria-label="Forma de pagamento" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            {([["pix", "Pix"], ["cartao", "Cartão de crédito (à vista)"]] as const).map(([valor, rotuloForma]) => (
+            {([["pix", "Pix"], ["cartao", "Cartão de crédito"]] as const).map(([valor, rotuloForma]) => (
               <label key={valor} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", padding: "10px 14px", border: forma === valor ? "2px solid #009B3A" : "1px solid #CFCFCF", borderRadius: "6px", cursor: "pointer", background: "white" }}>
                 <input type="radio" name="forma-pagamento" checked={forma === valor} onChange={() => { setForma(valor); setErro(""); }} style={{ accentColor: "#009B3A" }} />
                 {rotuloForma}
               </label>
             ))}
           </div>
+          {forma === "cartao" && (
+            <div>
+              <label htmlFor="parcelas-pagamento" style={{ ...rotulo, fontSize: "12px" }}>Parcelas (sem juros)</label>
+              <select id="parcelas-pagamento" value={parcelas} onChange={(ev) => setParcelas(Number(ev.target.value))} style={{ ...campo, padding: "10px", maxWidth: "260px" }}>
+                {Array.from({ length: IMPRESSAO_PARCELAS_MAX }, (_, n) => n + 1).map((n) => (
+                  <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x${opcaoFrete && preco?.ok ? ` de ${formatarReais(Math.round((preco.totalCentavos + opcaoFrete.centavos) / n))}` : ""}`}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="doc-pagamento" style={{ ...rotulo, fontSize: "12px" }}>CPF ou CNPJ de quem paga</label>
             <input id="doc-pagamento" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Somente números" value={documento} onChange={(ev) => { setDocumento(ev.target.value.replace(/[^\d./-]/g, "")); setErro(""); }} style={{ ...campo, padding: "10px", maxWidth: "260px" }} />

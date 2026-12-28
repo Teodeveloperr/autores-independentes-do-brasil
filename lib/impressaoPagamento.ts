@@ -1,7 +1,7 @@
 import "server-only";
-import type { PedidoImpressao } from "@/app/generated/prisma/client";
+import type { PedidoImpressaoPagamento } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { buscarCobranca, cancelarCobranca, criarTransferenciaPix } from "@/lib/asaas";
+import { buscarCobranca, cancelarCobranca, cancelarParcelamento, criarTransferenciaPix } from "@/lib/asaas";
 import { sendPedidoImpressaoAutorEmail, sendPedidoImpressaoEquipeEmail } from "@/lib/email";
 import { apagarArquivosPrivados } from "@/lib/ebookStorage";
 import { numeroDoPedidoImpressao, repasseInstitutoImpressaoCentavos, tamanhoLegivel } from "@/lib/impressao";
@@ -28,38 +28,51 @@ function dataHoraBrasil(d: Date): string {
  */
 export async function registrarPagamentoImpressao(
   pedidoId: string,
-  cobranca: { valueCentavos: number; netValueCentavos: number | null },
+  cobranca: { id: string; valueCentavos: number; netValueCentavos: number | null },
   evento: string
 ): Promise<void> {
-  const liquido = cobranca.netValueCentavos;
+  // Só o primeiro aviso marca o pedido como pago (no cartão parcelado a Asaas avisa uma vez por parcela). O valor do pedido continua o total.
   await prisma.pedidoImpressao.updateMany({
     where: { id: pedidoId, pagoEm: null, pagamentoStatus: { in: ["aguardando", "cancelado"] } },
-    data: {
-      pagamentoStatus: "pago",
-      pagoEm: new Date(),
-      valorCentavos: cobranca.valueCentavos,
-      valorLiquidoCentavos: liquido,
-      repasseStatus: "pendente",
-      repasseValorCentavos: repasseInstitutoImpressaoCentavos(cobranca.valueCentavos),
-    },
+    data: { pagamentoStatus: "pago", pagoEm: new Date() },
   });
 
-  if (evento === "PAYMENT_RECEIVED") {
-    await prisma.pedidoImpressao.updateMany({
-      where: { id: pedidoId, pagamentoStatus: "pago", disponivelEm: null },
-      data: { disponivelEm: new Date(), ...(liquido != null ? { valorLiquidoCentavos: liquido } : {}) },
+  // Uma linha por pagamento recebido (à vista ou parcela), cada uma com o seu repasse de 50%.
+  const pedido = await prisma.pedidoImpressao.findUnique({ where: { id: pedidoId }, select: { formaPagamento: true } });
+  const disponivel = evento === "PAYMENT_RECEIVED" ? new Date() : null;
+  if (!(await prisma.pedidoImpressaoPagamento.findUnique({ where: { asaasPaymentId: cobranca.id } }))) {
+    try {
+      await prisma.pedidoImpressaoPagamento.create({
+        data: {
+          pedidoId,
+          asaasPaymentId: cobranca.id,
+          formaPagamento: pedido?.formaPagamento ?? "cartao",
+          valorCentavos: cobranca.valueCentavos,
+          valorLiquidoCentavos: cobranca.netValueCentavos,
+          disponivelEm: disponivel,
+          repasseValorCentavos: repasseInstitutoImpressaoCentavos(cobranca.valueCentavos),
+        },
+      });
+    } catch {
+      // Dois avisos do mesmo pagamento ao mesmo tempo: o outro criou primeiro.
+    }
+  }
+  if (disponivel) {
+    await prisma.pedidoImpressaoPagamento.updateMany({
+      where: { asaasPaymentId: cobranca.id, disponivelEm: null },
+      data: { disponivelEm: disponivel, ...(cobranca.netValueCentavos != null ? { valorLiquidoCentavos: cobranca.netValueCentavos } : {}) },
     });
   }
 
   await garantirEmailsImpressaoPago(pedidoId);
 
   // Pix: o saldo cai na hora, então o repasse sai agora. Se falhar, o cron tenta de novo; o webhook nunca falha por isso.
-  if (evento === "PAYMENT_RECEIVED") {
+  if (disponivel) {
     try {
-      const pedido = await prisma.pedidoImpressao.findUnique({ where: { id: pedidoId } });
-      if (pedido?.formaPagamento === "pix") await processarRepasseImpressao(pedido);
+      const pagamento = await prisma.pedidoImpressaoPagamento.findUnique({ where: { asaasPaymentId: cobranca.id } });
+      if (pagamento?.formaPagamento === "pix") await processarRepasseImpressao(pagamento);
     } catch (err) {
-      console.error(`[impressao] Falha ao repassar na hora o Pix do pedido ${pedidoId} (o cron tenta de novo):`, err);
+      console.error(`[impressao] Falha ao repassar na hora o Pix ${cobranca.id} (o cron tenta de novo):`, err);
     }
   }
 }
@@ -88,8 +101,8 @@ export async function garantirEmailsImpressaoPago(pedidoId: string): Promise<voi
 
   const linhas: Array<[string, string]> = [
     ...linhasDoPedido(pedido),
-    ["Total pago (livros + frete)", formatarReais(pedido.valorCentavos ?? 0)],
-    ["Forma de pagamento", `${pedido.formaPagamento === "pix" ? "Pix" : "Cartão de crédito"}, confirmado em ${dataHoraBrasil(pedido.pagoEm ?? new Date())}`],
+    ["Total do pedido (livros + frete)", formatarReais(pedido.valorCentavos ?? 0)],
+    ["Forma de pagamento", `${pedido.formaPagamento === "pix" ? "Pix" : pedido.parcelas > 1 ? `Cartão de crédito em ${pedido.parcelas}x` : "Cartão de crédito à vista"}, confirmado em ${dataHoraBrasil(pedido.pagoEm ?? new Date())}`],
   ];
 
   try {
@@ -122,71 +135,61 @@ function chavePixInstituto(): { chave: string; tipo: string } {
 }
 
 /**
- * Repassa ao Instituto, por Pix, 50% do valor pago de um pedido. Só sai depois de o saldo estar disponível na Asaas. Antes de
- * transferir, "reserva" o pedido (repasse "processando"), para duas execuções do cron ao mesmo tempo nunca pagarem duas vezes;
+ * Repassa ao Instituto, por Pix, 50% de um pagamento recebido (à vista ou uma parcela). Só sai depois de o saldo estar disponível na Asaas.
+ * Antes de transferir, "reserva" o pagamento (repasse "processando"), para duas execuções ao mesmo tempo nunca pagarem duas vezes;
  * se a transferência falhar, volta para "erro" e o próximo cron tenta de novo.
  */
-export async function processarRepasseImpressao(pedido: PedidoImpressao): Promise<{ ok: true } | { ok: false; erro: string }> {
-  if (pedido.pagamentoStatus !== "pago" || pedido.repasseStatus === "transferido" || pedido.repasseStatus === "cancelado") return { ok: true };
-  if (!pedido.disponivelEm) return { ok: false, erro: "Pagamento ainda não está disponível para movimentação na Asaas." };
+export async function processarRepasseImpressao(pagamento: PedidoImpressaoPagamento): Promise<{ ok: true } | { ok: false; erro: string }> {
+  if (pagamento.repasseStatus === "transferido" || pagamento.repasseStatus === "cancelado") return { ok: true };
+  if (!pagamento.disponivelEm) return { ok: false, erro: "Pagamento ainda não está disponível para movimentação na Asaas." };
 
-  const repasse = pedido.repasseValorCentavos ?? (pedido.valorCentavos != null ? repasseInstitutoImpressaoCentavos(pedido.valorCentavos) : null);
-  if (!repasse || repasse <= 0) {
-    const erro = "Valor do repasse ainda não conhecido.";
-    await prisma.pedidoImpressao.update({ where: { id: pedido.id }, data: { repasseStatus: "erro", repasseErro: erro } });
-    return { ok: false, erro };
-  }
-
-  const reserva = await prisma.pedidoImpressao.updateMany({
-    where: { id: pedido.id, repasseStatus: { in: ["pendente", "erro"] } },
+  const reserva = await prisma.pedidoImpressaoPagamento.updateMany({
+    where: { id: pagamento.id, repasseStatus: { in: ["pendente", "erro"] } },
     data: { repasseStatus: "processando" },
   });
   if (reserva.count === 0) return { ok: false, erro: "Repasse já está em andamento." };
 
-  // Teto de segurança: nunca repassa mais que 50% do valor pago, nem mais que o líquido conhecido.
-  const pago = pedido.valorCentavos ?? 0;
-  const valor = Math.min(repasse, repasseInstitutoImpressaoCentavos(pago), pedido.valorLiquidoCentavos ?? repasse);
+  // Teto de segurança: nunca repassa mais que 50% do que foi realmente pago, nem mais que o líquido conhecido.
+  const valor = Math.min(pagamento.repasseValorCentavos, repasseInstitutoImpressaoCentavos(pagamento.valorCentavos), pagamento.valorLiquidoCentavos ?? pagamento.repasseValorCentavos);
   const { chave, tipo } = chavePixInstituto();
   const transferencia = await criarTransferenciaPix({
     valueCentavos: valor,
     pixKey: chave,
     pixKeyType: tipo,
-    description: `Repasse impressao de livro - ${numeroDoPedidoImpressao(pedido.numero)}`,
-    externalReference: `impressao-${pedido.id}`,
+    description: `Repasse impressao de livro - ${pagamento.id.slice(-6)}`,
+    externalReference: `impressao-${pagamento.id}`,
   });
 
   if (!transferencia) {
     const erro = "Falha ao criar transferência na Asaas.";
-    await prisma.pedidoImpressao.update({ where: { id: pedido.id }, data: { repasseStatus: "erro", repasseErro: erro } });
+    await prisma.pedidoImpressaoPagamento.update({ where: { id: pagamento.id }, data: { repasseStatus: "erro", repasseErro: erro } });
     return { ok: false, erro };
   }
 
-  await prisma.pedidoImpressao.update({
-    where: { id: pedido.id },
+  await prisma.pedidoImpressaoPagamento.update({
+    where: { id: pagamento.id },
     data: { repasseStatus: "transferido", repasseAsaasTransferId: transferencia.id, repasseValorCentavos: valor, repasseEm: new Date(), repasseErro: null },
   });
   return { ok: true };
 }
 
-/** Repasses prontos para sair (pagos, com saldo disponível). Chamado pelo cron diário. */
+/** Repasses prontos para sair (pagamentos com saldo disponível). Chamado pelo cron diário. */
 export async function repassarPedidosImpressaoDisponiveis(): Promise<{ processados: number; liberados: number }> {
-  const pendentes = await prisma.pedidoImpressao.findMany({
-    where: { pagamentoStatus: "pago", repasseStatus: { in: ["pendente", "erro"] }, disponivelEm: { not: null } },
-  });
+  const pendentes = await prisma.pedidoImpressaoPagamento.findMany({ where: { repasseStatus: { in: ["pendente", "erro"] }, disponivelEm: { not: null } } });
   let liberados = 0;
-  for (const pedido of pendentes) {
-    const r = await processarRepasseImpressao(pedido);
+  for (const p of pendentes) {
+    const r = await processarRepasseImpressao(p);
     if (r.ok) liberados++;
   }
   return { processados: pendentes.length, liberados };
 }
 
 /** Pagamento estornado ou contestado: o pedido deixa de constar como pago; a equipe acerta o resto (devolução e eventual repasse). */
-export async function marcarPedidoImpressaoEstornado(pedidoId: string, evento: string): Promise<void> {
+export async function marcarPedidoImpressaoEstornado(pedidoId: string, asaasPaymentId: string, evento: string): Promise<void> {
   await prisma.pedidoImpressao.update({ where: { id: pedidoId }, data: { pagamentoStatus: "estornado" } });
-  await prisma.pedidoImpressao.updateMany({ where: { id: pedidoId, repasseStatus: { in: ["pendente", "erro", "processando"] } }, data: { repasseStatus: "cancelado" } });
-  await prisma.pedidoImpressao.updateMany({
-    where: { id: pedidoId, repasseStatus: "transferido" },
+  await prisma.pedidoImpressaoPagamento.updateMany({ where: { asaasPaymentId, repasseStatus: { in: ["pendente", "erro", "processando"] } }, data: { repasseStatus: "cancelado" } });
+  await prisma.pedidoImpressaoPagamento.updateMany({
+    where: { asaasPaymentId, repasseStatus: "transferido" },
     data: { repasseErro: `Pagamento estornado/contestado depois do repasse (${evento}). Conferir e cobrar do Instituto.` },
   });
   console.error(`[impressao] Pedido ${pedidoId} ${evento}: marcado como estornado. Conferir com a pessoa, com a gráfica e com o Instituto.`);
@@ -205,7 +208,8 @@ export async function cancelarPedidosImpressaoAbandonados(): Promise<number> {
       const cobranca = await buscarCobranca(pedido.asaasPaymentId);
       if (!cobranca) continue;
       if (cobranca.status === "RECEIVED" || cobranca.status === "CONFIRMED") continue;
-      if (!(await cancelarCobranca(pedido.asaasPaymentId))) continue;
+      // Parcelado: cancela o parcelamento inteiro, não só a primeira parcela.
+      if (!(await (pedido.asaasInstallmentId ? cancelarParcelamento(pedido.asaasInstallmentId) : cancelarCobranca(pedido.asaasPaymentId)))) continue;
     }
     await prisma.pedidoImpressao.updateMany({ where: { id: pedido.id, pagamentoStatus: "aguardando" }, data: { pagamentoStatus: "cancelado" } });
     cancelados++;

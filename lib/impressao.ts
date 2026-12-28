@@ -22,6 +22,9 @@ export const IMPRESSAO_MAX_TIRAGEM = TIRAGEM_MAXIMA;
 /** Parte do valor pago (livros + frete) que vai por Pix ao Instituto: 50%. Os outros 50% ficam com a plataforma, que também arca com a tarifa da Asaas. */
 export const IMPRESSAO_REPASSE_PERCENTUAL = 50;
 
+/** Máximo de parcelas no cartão (sem juros) no pedido de impressão. */
+export const IMPRESSAO_PARCELAS_MAX = 3;
+
 /** Repasse ao Instituto, em centavos, sobre o valor PAGO (arredonda para baixo). */
 export function repasseInstitutoImpressaoCentavos(valorPagoCentavos: number): number {
   return Math.floor((valorPagoCentavos * IMPRESSAO_REPASSE_PERCENTUAL) / 100);

@@ -255,7 +255,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
     // E para o pedido de impressão de livro pago pelo site.
-    if (await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } })) {
+    if (await prisma.pedidoImpressao.findFirst({ where: { OR: [{ asaasPaymentId: paymentId }, ...(cobranca?.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] }, select: { id: true } })) {
       return NextResponse.json({ received: true }, { status: 200 });
     }
     // Parcela futura de uma compra parcelada atrasar não revoga acesso — a cobrança já foi
@@ -322,9 +322,9 @@ export async function POST(request: NextRequest) {
       await marcarInscricaoPremioNacionalEstornada(inscricaoNacionalEstornada.id, evento);
       return NextResponse.json({ received: true }, { status: 200 });
     }
-    const pedidoImpressaoEstornado = await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: paymentId }, select: { id: true } });
+    const pedidoImpressaoEstornado = await prisma.pedidoImpressao.findFirst({ where: { OR: [{ asaasPaymentId: paymentId }, ...(cobrancaEstornada?.installment ? [{ asaasInstallmentId: cobrancaEstornada.installment }] : [])] }, select: { id: true } });
     if (pedidoImpressaoEstornado) {
-      await marcarPedidoImpressaoEstornado(pedidoImpressaoEstornado.id, evento);
+      await marcarPedidoImpressaoEstornado(pedidoImpressaoEstornado.id, paymentId, evento);
       return NextResponse.json({ received: true }, { status: 200 });
     }
     if (await cancelarRepasseSergipeEstornado(paymentId, evento)) return NextResponse.json({ received: true }, { status: 200 });
@@ -447,7 +447,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Pedido de impressão de livro: marca como pago (só então aparece para a equipe), avisa a equipe e libera o repasse de 50%.
-  const pedidoImpressao = await prisma.pedidoImpressao.findUnique({ where: { asaasPaymentId: cobranca.id }, select: { id: true } });
+  const pedidoImpressao = await prisma.pedidoImpressao.findFirst({ where: { OR: [{ asaasPaymentId: cobranca.id }, ...(cobranca.installment ? [{ asaasInstallmentId: cobranca.installment }] : [])] }, select: { id: true } });
   if (pedidoImpressao) {
     await registrarPagamentoImpressao(pedidoImpressao.id, cobranca, evento);
     return NextResponse.json({ received: true }, { status: 200 });
