@@ -20,13 +20,13 @@ export default function PremiumPlusBienalDestaque() {
           Sua vez de estar no palco da Bienal
         </h2>
         <p style={{ fontSize: "14px", lineHeight: 1.7, color: "#444", maxWidth: "600px", margin: 0 }}>
-          Autores Premium+ garantem 2 horas de participação em uma das Bienais do Livro de 2027 — pra lançar
+          Autores Premium+ Nacional garantem 16 horas de participação, em até 4 Bienais do Livro de 2027 — pra lançar
           sua obra, bater um papo com leitores, fazer sessão de autógrafos ou simplesmente se apresentar pra
           quem passa pelo estande do coletivo. É a chance de sair da tela e se conectar de verdade com quem lê
           você.
         </p>
         <p style={{ fontSize: "11px", lineHeight: 1.6, color: "#999", maxWidth: "600px", margin: "16px 0 0" }}>
-          *A participação de 2 horas está condicionada à disponibilidade, programação e regras da respectiva
+          *A participação de 16 horas está condicionada à disponibilidade, programação e regras da respectiva
           Bienal. Os descontos e benefícios em eventos serão aplicados conforme os pacotes e condições vigentes
           no momento da contratação.
         </p>

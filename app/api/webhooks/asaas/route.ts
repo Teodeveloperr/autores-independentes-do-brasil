@@ -16,7 +16,7 @@ import { marcarInscricaoPremioNacionalEstornada, registrarPagamentoPremioNaciona
 import { marcarPedidoImpressaoEstornado, registrarPagamentoImpressao } from "@/lib/impressaoPagamento";
 import { ehEbook } from "@/lib/ebook";
 import { entregarEbooksDoPedido, repassarEbooksDisponiveis, revogarEbooksDoPedido } from "@/lib/pedidoEbook";
-import { valorParceiroPremiumPlusCentavos, ehPremiumOuNacional, CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
+import { valorParceiroPlanoCentavos, planoTemRepasseParceiro, ehPremiumPlusOuNacional, ehPremiumOuNacional, CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
 
 // Formata a data de vencimento que a Asaas devolve ("YYYY-MM-DD") pro padrão brasileiro —
 // usado no e-mail de nova cobrança. Cai no formato de hoje só se a Asaas não mandar a data
@@ -48,7 +48,7 @@ const EVENTOS_ESTORNO = new Set(["PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUEST
 // Premium+ (ver lib/repasseParceiro.ts, que efetivamente transfere via cron depois que
 // disponivelEm for preenchido) — pros outros planos não grava nada.
 function repasseParceiroDataNaCriacao(plano: string, valorPagoCentavos: number) {
-  return plano === "Autor Premium+" ? { repasseParceiroValorCentavos: valorParceiroPremiumPlusCentavos(valorPagoCentavos) } : {};
+  return planoTemRepasseParceiro(plano) ? { repasseParceiroValorCentavos: valorParceiroPlanoCentavos(plano, valorPagoCentavos) } : {};
 }
 
 // Autor que vira Premium ou Premium+ (cadastro novo ou upgrade) vê, na próxima vez que
@@ -56,7 +56,7 @@ function repasseParceiroDataNaCriacao(plano: string, valorPagoCentavos: number) 
 // plano dele (ver AgradecimentoGrupoPopup e marcarAgradecimentoGrupoVisto) — Essencial e
 // Iniciante não têm grupo, não mexe nesse campo.
 function agradecimentoGrupoDataNaAtivacao(plano: string) {
-  return ehPremiumOuNacional(plano) || plano === "Autor Premium+" ? { agradecimentoGrupoWhatsappVisto: false } : {};
+  return ehPremiumOuNacional(plano) || ehPremiumPlusOuNacional(plano) ? { agradecimentoGrupoWhatsappVisto: false } : {};
 }
 const EVENTOS_PIX_AUTO_ATIVADO = new Set(["PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED"]);
 const EVENTOS_PIX_AUTO_ENCERRADO: Record<string, string> = {

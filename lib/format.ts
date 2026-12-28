@@ -2,6 +2,11 @@ export function brl(centavos: number) {
   return "R$ " + (centavos / 100).toFixed(2).replace(".", ",");
 }
 
+/** Como brl(), mas com separador de milhar (R$ 1.290,90): para os valores dos planos Nacional, que passam de mil reais. */
+export function brlMilhar(centavos: number) {
+  return "R$ " + (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export function centavosFromInput(value: string) {
   const cleaned = value.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3},)/g, "");
   const normalized = cleaned.replace(",", ".");

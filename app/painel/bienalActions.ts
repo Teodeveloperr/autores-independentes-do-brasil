@@ -5,7 +5,7 @@ import { requireAuthor } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { removerHorarioPremiumPlus, reservarHorarioPremiumPlus, validarHorarioPremiumPlus } from "@/lib/contrato/agenda";
-import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
+import { ehPlanoNacional } from "@/lib/plans";
 import { bienalAbertaParaTroca, bienalValida, validarEscolhaNacional, type SlotNacional } from "@/lib/bienalNacional";
 import { gravarReservasNacional, removerReservasNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
 import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
@@ -43,12 +43,12 @@ export async function removerHorarioBienal(): Promise<{ error?: string }> {
 
 export async function salvarEscolhaBienalNacional(selecao: SlotNacional[]): Promise<{ error?: string }> {
   const author = await requireAuthor();
-  if (author.plano !== PLANO_PREMIUM_NACIONAL || author.status !== "ativo") return { error: "Este benefício é exclusivo do plano Autor Premium Nacional." };
+  if (!ehPlanoNacional(author.plano) || author.status !== "ativo") return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional e Premium+ Nacional." };
 
   const permitido = await checkRateLimit(`bienal-nacional:${author.id}`, 30, 10);
   if (!permitido) return { error: "Muitas tentativas. Aguarde alguns minutos." };
 
-  if (!Array.isArray(selecao) || selecao.length > 4) return { error: "Escolha inválida." };
+  if (!Array.isArray(selecao) || selecao.length > 16) return { error: "Escolha inválida." };
   const limpa: SlotNacional[] = [];
   for (const s of selecao) {
     if (!s || typeof s.bienal !== "string" || !bienalValida(s.bienal) || typeof s.dia !== "string" || !Number.isInteger(s.horaInicio)) return { error: "Escolha inválida." };
@@ -56,7 +56,7 @@ export async function salvarEscolhaBienalNacional(selecao: SlotNacional[]): Prom
   }
 
   const existentes = await reservasNacionalDoAutor(author.id);
-  const erro = validarEscolhaNacional(limpa, { validoAte: validadePlanoNacional(author), existentes });
+  const erro = validarEscolhaNacional(limpa, { validoAte: validadePlanoNacional(author), existentes, plano: author.plano });
   if (erro) return { error: erro };
 
   const resultado = await gravarReservasNacional(author.id, limpa);
@@ -67,7 +67,7 @@ export async function salvarEscolhaBienalNacional(selecao: SlotNacional[]): Prom
 
 export async function removerEscolhaBienalNacional(): Promise<{ error?: string }> {
   const author = await requireAuthor();
-  if (author.plano !== PLANO_PREMIUM_NACIONAL) return { error: "Este benefício é exclusivo do plano Autor Premium Nacional." };
+  if (!ehPlanoNacional(author.plano)) return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional e Premium+ Nacional." };
   // Só libera o que ainda está dentro do prazo; as bienais que já passaram do prazo ficam com a administração.
   const atuais = await reservasNacionalDoAutor(author.id);
   if (atuais.some((s) => !bienalAbertaParaTroca(s.bienal))) {

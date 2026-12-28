@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
+import { PLANOS_NACIONAIS } from "@/lib/plans";
 import { CAPACIDADE_DIA, DIAS_BIENAL, HORA_DIA_INTEIRO, PACOTES, chaveHorario, type HorarioEscolhido, type PacoteContrato } from "./config";
 
 // Agenda da Bienal do Ceará. Não há blocos de horário: o Standard escolhe 3 dias de presença e o Single, 1 dia; o Premium
@@ -30,7 +30,7 @@ export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; ign
   const doNacional = await db.reservaBienalNacional.findMany({
     where: {
       bienal: "ceara",
-      author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+      author: { plano: { in: PLANOS_NACIONAIS }, status: "ativo" },
       ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
     },
     select: { dia: true, horaInicio: true },

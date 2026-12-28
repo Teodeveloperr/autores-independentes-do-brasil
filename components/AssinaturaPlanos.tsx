@@ -3,15 +3,13 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { iniciarAssinatura, type AssinarState } from "@/app/assinatura/actions";
-import { PLANOS_PAGOS, CICLO_MESES, valorCicloCentavos, parcelasDisponiveisPlano, PARCELAS_MAX_PLANO_UNICO, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME, type CicloAssinatura, type MetodoPagamentoPlano } from "@/lib/plans";
+import { PLANOS_PAGOS, ehPlanoPagamentoUnico, DESCONTO_PLANO_UNICO_ATE_PARCELAS, DESCONTO_PLANO_UNICO_PERCENTUAL, valorPlanoUnicoCentavos, CICLO_MESES, valorCicloCentavos, parcelasDisponiveisPlano, PARCELAS_MAX_PLANO_UNICO, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME, type CicloAssinatura, type MetodoPagamentoPlano } from "@/lib/plans";
 import OpcoesPagamentoPremiumPlus, { rotuloConfirmarPremiumPlus } from "./OpcoesPagamentoPremiumPlus";
 import OpcoesPagamentoNacional, { rotuloConfirmarNacional } from "./OpcoesPagamentoNacional";
 import { buscarEnderecoPorCep } from "@/lib/cep";
 import AssinaturaPremiumPopup from "./AssinaturaPremiumPopup";
 
-function brl(centavos: number) {
-  return "R$ " + (centavos / 100).toFixed(2).replace(".", ",");
-}
+import { brlMilhar as brl } from "@/lib/format";
 
 const CICLOS: { id: CicloAssinatura; label: string }[] = [
   { id: "mensal", label: "Mensal" },
@@ -37,7 +35,7 @@ function PlanoPagoCard({
   planoParceladoAte,
   notaDesconto,
 }: {
-  slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus";
+  slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional";
   ciclo: CicloAssinatura;
   destaqueLabel?: string;
   elevado?: boolean;
@@ -58,7 +56,7 @@ function PlanoPagoCard({
   const plano = PLANOS_PAGOS[slug];
   // Premium+ só existe no ciclo anual — ignora o ciclo global (o seletor de ciclo no topo
   // não se aplica a esse card) e sempre calcula/cobra no anual.
-  const unico = slug === "premiumNacional";
+  const unico = ehPlanoPagamentoUnico(slug);
   const ciclo2 = slug === "premiumPlus" || unico ? "anual" : ciclo;
   const meses = CICLO_MESES[ciclo2];
   const totalCiclo = valorCicloCentavos(plano, ciclo2);
@@ -71,8 +69,9 @@ function PlanoPagoCard({
   // existir mais nas opções do ciclo atual (trocou de ciclo depois de escolher), o
   // Math.min cai pro máximo válido em vez de sumir a seleção.
   const parcelasOpcoes = parcelasDisponiveisPlano(slug, ciclo2);
-  const maxParcelas = unico ? (PARCELAS_MAX_PLANO_UNICO.premiumNacional ?? 6) : meses;
-  const parcelasSelecionadas = Math.min(parcelasEscolhidas ?? maxParcelas, maxParcelas);
+  const maxParcelas = unico ? (PARCELAS_MAX_PLANO_UNICO[slug] ?? 12) : meses;
+  // Plano de pagamento único: começa em 6x, o máximo com desconto.
+  const parcelasSelecionadas = Math.min(parcelasEscolhidas ?? (unico ? DESCONTO_PLANO_UNICO_ATE_PARCELAS : maxParcelas), maxParcelas);
   const valorParcelaCentavos = Math.round(totalCiclo / parcelasSelecionadas);
   // Oferta do Premium+ (Pix e cartão à vista): o cabeçalho do card já mostra o preço com desconto.
   const ofertaPP = slug === "premiumPlus" ? descontoPlanoPercentual("premiumPlus", "anual", "pix") : 0;
@@ -92,7 +91,7 @@ function PlanoPagoCard({
 
   return (
     <div
-      id={slug === "premiumPlus" ? "premium-plus-card" : undefined}
+      id={slug === "premiumPlusNacional" ? "premium-plus-card" : undefined}
       style={{
         background: "white",
         color: "#262626",
@@ -116,9 +115,9 @@ function PlanoPagoCard({
         <div style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px" }}>{plano.nome}</div>
         {unico ? (
           <>
-            <div style={{ fontSize: "36px", fontWeight: 700, color: "#002776" }}>{brl(totalCiclo)}</div>
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#002776" }}>{brl(valorPlanoUnicoCentavos(slug, "pix", 1))}</div>
             <p style={{ fontSize: "13px", color: "#666", marginTop: "8px" }}>
-              Pagamento único, válido por 12 meses. Cartão em até {maxParcelas}x ou Pix à vista.
+              Pix à vista ou cartão em até {DESCONTO_PLANO_UNICO_ATE_PARCELAS}x ({DESCONTO_PLANO_UNICO_PERCENTUAL}% de desconto, de {brl(totalCiclo)}). Em até {maxParcelas}x no cartão: {brl(totalCiclo)}. Pagamento único, válido por 12 meses.
             </p>
           </>
         ) : ofertaPP > 0 ? (
@@ -198,7 +197,7 @@ function PlanoPagoCard({
           <input type="hidden" name="planoSlug" value={slug} />
           <input type="hidden" name="ciclo" value={ciclo2} />
           {unico && (
-            <OpcoesPagamentoNacional metodo={metodoPP} onEscolher={setMetodoPP} parcelas={parcelasSelecionadas} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
+            <OpcoesPagamentoNacional slug={slug} metodo={metodoPP} onEscolher={setMetodoPP} parcelas={parcelasSelecionadas} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
           )}
           {slug === "premiumPlus" && (
             <OpcoesPagamentoPremiumPlus metodo={metodoPP} onEscolher={setMetodoPP} parcelas={parcelasSelecionadas} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
@@ -257,7 +256,7 @@ function PlanoPagoCard({
                 disabled={pending || !metodoPP}
                 style={{ width: "100%", background: metodoPP ? "#009B3A" : "#BBB", color: "white", padding: "14px", fontWeight: 700, borderRadius: "6px", border: "none", fontSize: "14px", opacity: pending ? 0.7 : 1 }}
               >
-                {pending ? "..." : rotuloConfirmarNacional(metodoPP, parcelasSelecionadas)}
+                {pending ? "..." : rotuloConfirmarNacional(slug, metodoPP, parcelasSelecionadas)}
               </button>
             </>
           ) : slug === "premiumPlus" ? (
@@ -466,7 +465,7 @@ export default function AssinaturaPlanos({
         />
 
         <PlanoPagoCard
-          slug="premiumPlus"
+          slug="premiumPlusNacional"
           notaDesconto
           ciclo={ciclo}
           destaqueLabel="★ MAIS COMPLETO"
@@ -477,10 +476,12 @@ export default function AssinaturaPlanos({
           recursos={[
             "Tudo do Autor Premium Nacional",
             "Card exclusivo no Instagram do coletivo",
-            "2 horas de participação em uma Bienal de 2027",
+            "16 horas de participação em até 4 bienais, em blocos de 4h por bienal",
+            "Seus livros expostos todos os dias da bienal (até 40 capas)",
+            "Taxa de 20% sobre o valor de capa, que fica com o coletivo (máquina de cartão, logística etc.)",
             "Acesso ao Grupo Premium exclusivo",
             "Acesso a editais e chamadas exclusivas",
-            "Até 20%* de desconto em pacotes de Bienal",
+            "Desconto de 10%* em bienais",
           ]}
         />
       </div>

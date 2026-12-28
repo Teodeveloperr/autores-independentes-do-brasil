@@ -78,7 +78,7 @@ export default function TermosDeUsoPage() {
             <ul style={{ paddingLeft: "20px", marginBottom: "12px" }}>
               <li style={liStyle}>Se você retirar um e-book da venda, ele deixa de aparecer no site, mas quem já o comprou continua com acesso à leitura online. Se você excluir a sua conta enquanto houver leitores com acesso ativo, a conta é encerrada: seus dados pessoais são apagados e permanecem apenas o seu nome, como crédito da obra, e o e-book vendido, disponível somente a quem já o comprou. Ao publicar um e-book você autoriza essa manutenção.</li>
               <li style={liStyle}>A conta só pode ser excluída depois que o repasse de todas as vendas de e-book já realizadas tiver sido concluído.</li>
-              <li style={liStyle}>A venda de e-books está disponível para autores dos planos Essencial, Premium e Premium+.</li>
+              <li style={liStyle}>A venda de e-books está disponível para autores dos planos Essencial, Premium, Premium Nacional, Premium+ e Premium+ Nacional.</li>
               <li style={liStyle}>Você declara ser titular dos direitos da obra, ou ter autorização para distribuí-la em formato digital, e responde pelo conteúdo do arquivo enviado.</li>
               <li style={liStyle}>Você nos autoriza a converter o PDF enviado em imagens de página e a guardá-las em armazenamento privado, exclusivamente para a leitura online dos compradores. O PDF original não é guardado pela plataforma; mantenha sua própria cópia.</li>
               <li style={liStyle}>A comissão da plataforma sobre e-books é a mesma do livro físico no seu plano e incide sobre o valor líquido recebido, já descontada a tarifa da Asaas.</li>

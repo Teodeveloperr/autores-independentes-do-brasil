@@ -390,7 +390,7 @@ export async function adminCreateAuthor(_prev: CreateAuthorState, formData: Form
   if (plano !== "Iniciante" && ciclo !== "semestral" && ciclo !== "anual") {
     return { error: "Selecione o ciclo (semestral ou anual) do plano." };
   }
-  if (plano === "Autor Premium+" && ciclo !== "anual") {
+  if ((plano === "Autor Premium+" || plano === "Autor Premium+ Nacional") && ciclo !== "anual") {
     return { error: "O plano Premium+ só pode ser concedido no ciclo anual." };
   }
 
@@ -496,7 +496,7 @@ export async function alterarPlanoAutor(id: string, plano: string, ciclo?: strin
     if (ciclo !== "semestral" && ciclo !== "anual") {
       return { error: "Selecione o ciclo (semestral ou anual) da concessão." };
     }
-    if (plano === "Autor Premium+" && ciclo !== "anual") {
+    if ((plano === "Autor Premium+" || plano === "Autor Premium+ Nacional") && ciclo !== "anual") {
       return { error: "O plano Premium+ só pode ser concedido no ciclo anual." };
     }
     await prisma.author.update({
@@ -833,7 +833,7 @@ export async function registrarCobrancaFaltante(paymentId: string): Promise<{ er
   if (plano === "Iniciante") return { error: "O autor está no plano Iniciante, então não dá pra saber a que plano esse pagamento se refere." };
   // Premium+ gera um repasse automático a um parceiro na criação do pagamento; registrar à mão
   // sem esse repasse deixaria a conta errada. Fica de fora do botão.
-  if (plano === "Autor Premium+") return { error: "Pagamento de Premium+ tem repasse ao parceiro e precisa ser registrado com cuidado, fora do painel." };
+  if (plano === "Autor Premium+" || plano === "Autor Premium+ Nacional") return { error: "Pagamento de Premium+ tem repasse ao parceiro e precisa ser registrado com cuidado, fora do painel." };
 
   // Usa a data real do recebimento (e não a de hoje) pra receita cair no mês certo.
   const dataRecebimento = cobranca.paymentDate ? new Date(`${cobranca.paymentDate}T12:00:00-03:00`) : new Date();

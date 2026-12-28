@@ -11,7 +11,7 @@ export default function AgradecimentoGrupoPopup({ mostrar, plano }: { mostrar: b
 
   if (!mostrar || fechado) return null;
 
-  const linkGrupo = plano === "Autor Premium+" ? LINK_GRUPO_PREMIUM_PLUS : LINK_GRUPO_PREMIUM;
+  const linkGrupo = plano === "Autor Premium+" || plano === "Autor Premium+ Nacional" ? LINK_GRUPO_PREMIUM_PLUS : LINK_GRUPO_PREMIUM;
 
   function fechar() {
     setFechado(true);

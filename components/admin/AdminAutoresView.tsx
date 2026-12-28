@@ -28,6 +28,11 @@ function planoSelectValue(a: AuthorWithCount) {
 const AUTORES_POR_PAGINA = 6;
 
 const TIPO_CHAVE_PIX_LABEL: Record<string, string> = { CPF: "CPF", CNPJ: "CNPJ", EMAIL: "E-mail", PHONE: "Telefone", EVP: "Aleatória" };
+
+// Planos Premium+ só são concedidos no ciclo anual.
+function soAnual(plano: string) {
+  return plano === "Autor Premium+" || plano === "Autor Premium+ Nacional";
+}
 
 export default function AdminAutoresView({ autores }: { autores: AuthorWithCount[] }) {
   const [pending, startTransition] = useTransition();
@@ -147,16 +152,16 @@ export default function AdminAutoresView({ autores }: { autores: AuthorWithCount
             <label style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}>Ciclo do plano (se não for Iniciante)</label>
             <select
               name="ciclo"
-              value={planoNovoAutor === "Autor Premium+" ? "anual" : cicloNovoAutor}
+              value={soAnual(planoNovoAutor) ? "anual" : cicloNovoAutor}
               onChange={(e) => setCicloNovoAutor(e.target.value as "semestral" | "anual")}
-              disabled={planoNovoAutor === "Autor Premium+"}
+              disabled={soAnual(planoNovoAutor)}
               style={{ width: "100%", padding: "10px", border: "1px solid #DDD", borderRadius: "6px", fontSize: "13px" }}
             >
-              {planoNovoAutor !== "Autor Premium+" && <option value="semestral">Semestral</option>}
+              {!soAnual(planoNovoAutor) && <option value="semestral">Semestral</option>}
               <option value="anual">Anual</option>
             </select>
             <p style={{ fontSize: "11px", color: "#999", marginTop: "4px" }}>
-              {planoNovoAutor === "Autor Premium+"
+              {soAnual(planoNovoAutor)
                 ? "O Premium+ só pode ser concedido no ciclo anual."
                 : "Sem cobrança real — vence sozinho no prazo e volta pro Iniciante."}
             </p>
@@ -253,7 +258,7 @@ export default function AdminAutoresView({ autores }: { autores: AuthorWithCount
                   <option value="Iniciante">Iniciante</option>
                   {PLANOS_COM_CICLO.map((p) => (
                     <optgroup key={p} label={p}>
-                      {p !== "Autor Premium+" && <option value={`${p}|semestral`}>{p} — semestral</option>}
+                      {!soAnual(p) && <option value={`${p}|semestral`}>{p} — semestral</option>}
                       <option value={`${p}|anual`}>{p} — anual</option>
                     </optgroup>
                   ))}

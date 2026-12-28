@@ -7,7 +7,7 @@ import { cancelarAssinaturaMp } from "@/lib/mercadoPago";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas } from "@/lib/asaas";
 import { criarAssinaturaAsaasParaAutor, criarAssinaturaPixAutomatico, criarCobrancaParceladaParaAutor } from "@/lib/assinatura";
 import { validarCpf } from "@/lib/cpf";
-import { PLANOS_PAGOS, PLANOS_VENDIDOS, CICLO_MESES, valorPlanoPorMetodoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
+import { PLANOS_PAGOS, PLANOS_VENDIDOS, CICLO_MESES, valorPlanoPorMetodoCentavos, valorPlanoUnicoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 export type AssinarState = { error?: string; pixQrCode?: { payload: string; image: string } } | undefined;
@@ -105,7 +105,7 @@ export async function iniciarAssinatura(_prev: AssinarState, formData: FormData)
         cpf,
         planoNome: plano.nome,
         ciclo,
-        valorCentavos,
+        valorCentavos: valorPlanoUnicoCentavos(planoSlug, metodoPagamento, installmentCount),
         installmentCount: metodoPagamento === "parcelado" ? installmentCount : 1,
         formaUnica: metodoPagamento === "pix" ? "pix" : "cartao",
       });

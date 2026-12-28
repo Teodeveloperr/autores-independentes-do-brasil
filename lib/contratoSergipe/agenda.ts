@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
+import { PLANOS_NACIONAIS } from "@/lib/plans";
 import {
   CAPACIDADE_PERIODO,
   DIAS_BIENAL,
@@ -38,7 +38,7 @@ export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; ign
   const doNacional = await db.reservaBienalNacional.findMany({
     where: {
       bienal: "sergipe",
-      author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+      author: { plano: { in: PLANOS_NACIONAIS }, status: "ativo" },
       ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
     },
     select: { dia: true, horaInicio: true },

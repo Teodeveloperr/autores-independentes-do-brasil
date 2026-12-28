@@ -6,7 +6,13 @@ import { removerEscolhaBienalNacional, salvarEscolhaBienalNacional } from "@/app
 import {
   BIENAIS_NACIONAL,
   CONFIG_BIENAL,
+  BIENAIS_MAX_NACIONAL,
+  BIENAIS_MAX_PREMIUM_PLUS_NACIONAL,
   DIAS_ANTES_PARA_TROCAR,
+  HORAS_PREMIUM_PLUS_NACIONAL,
+  ehPremiumPlusNacionalPlano,
+  horasDoSlot,
+  horasEscolhidas,
   bienalAbertaParaTroca,
   bienalDentroDoPlano,
   blocosExigidos,
@@ -51,12 +57,15 @@ const chip = (ativo: boolean, desabilitado: boolean): React.CSSProperties => ({
 function SeletorHorarios({
   bienal,
   exigidos,
+  premiumPlus,
   ocupacao,
   escolha,
   onToggle,
 }: {
   bienal: BienalNacionalId;
   exigidos: number;
+  /** Premium+ Nacional: sem número fixo de blocos por bienal (as 16h se distribuem livremente). */
+  premiumPlus?: boolean;
   ocupacao: Record<string, number>;
   escolha: SlotNacional[];
   onToggle: (s: SlotNacional) => void;
@@ -68,8 +77,10 @@ function SeletorHorarios({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div style={{ fontSize: "13px", color: doBienal.length === exigidos ? "#009B3A" : "#666" }}>
-        {doBienal.length} de {exigidos} {doBienal.length === exigidos ? "escolhidos ✓" : "escolhidos"}
+      <div style={{ fontSize: "13px", color: premiumPlus ? (doBienal.length > 0 ? "#009B3A" : "#666") : doBienal.length === exigidos ? "#009B3A" : "#666" }}>
+        {premiumPlus
+          ? `${horasEscolhidas(doBienal)}h escolhidas nesta bienal`
+          : `${doBienal.length} de ${exigidos} ${doBienal.length === exigidos ? "escolhidos ✓" : "escolhidos"}`}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
         {c.dias.map((dia) => {
@@ -116,19 +127,23 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
   const [erro, setErro] = useState("");
   const [salvou, setSalvou] = useState(false);
 
+  const premiumPlus = ehPremiumPlusNacionalPlano(dados.plano);
+  const maxBienais = premiumPlus ? BIENAIS_MAX_PREMIUM_PLUS_NACIONAL : BIENAIS_MAX_NACIONAL;
+  const horasUsadas = horasEscolhidas(escolha);
   const gravadas = ordenarSlots(dados.reservas);
   const mudou = ordenarSlots(escolha).map(chaveSlot).join(",") !== gravadas.map(chaveSlot).join(",");
   // Bienal marcada que ainda não tem todos os horários: avisa qual falta, antes da conferência geral.
   const faltando = escolhidas.find((b) => {
     if (dados.reservas.some((r) => r.bienal === b) && !bienalAbertaParaTroca(b)) return false;
-    return escolha.filter((s) => s.bienal === b).length < blocosExigidos(b, escolhidas.length);
+    const qtd = escolha.filter((s) => s.bienal === b).length;
+    return premiumPlus ? qtd === 0 : qtd < blocosExigidos(b, escolhidas.length);
   });
   const erroRegra =
     escolha.length === 0 && escolhidas.length === 0
       ? "Escolha a bienal e o horário."
       : faltando
         ? `Falta escolher o horário da ${CONFIG_BIENAL[faltando].nome}.`
-        : validarEscolhaNacional(escolha, { validoAte: dados.validoAte, existentes: dados.reservas });
+        : validarEscolhaNacional(escolha, { validoAte: dados.validoAte, existentes: dados.reservas, plano: dados.plano });
 
   function limparAvisos() {
     setErro("");
@@ -137,6 +152,8 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
 
   // Ao mudar o número de bienais, cada uma passa a pedir outra quantidade de blocos (ex.: Rio, 2 blocos sozinho e 1 com outra).
   function ajustar(novas: BienalNacionalId[], atual: SlotNacional[]): SlotNacional[] {
+    // Premium+ Nacional: as 16h se distribuem livremente, então só tira o que era de bienais desmarcadas.
+    if (premiumPlus) return atual.filter((s) => novas.includes(s.bienal));
     return atual.filter((s) => novas.includes(s.bienal)).filter((s, _i, todos) => {
       const doMesmo = todos.filter((t) => t.bienal === s.bienal);
       return doMesmo.indexOf(s) < blocosExigidos(s.bienal, novas.length);
@@ -151,7 +168,7 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
       setEscolha(ajustar(novas, escolha));
       return;
     }
-    if (escolhidas.length >= 2) return setErro("O plano dá direito a até 2 bienais. Desmarque uma para escolher outra.");
+    if (escolhidas.length >= maxBienais) return setErro(`O plano dá direito a até ${maxBienais} bienais. Desmarque uma para escolher outra.`);
     const novas = [...escolhidas, b];
     setEscolhidas(novas);
     setEscolha(ajustar(novas, escolha));
@@ -160,6 +177,12 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
   function alternarSlot(s: SlotNacional) {
     limparAvisos();
     if (escolha.some((x) => chaveSlot(x) === chaveSlot(s))) return setEscolha(escolha.filter((x) => chaveSlot(x) !== chaveSlot(s)));
+    if (premiumPlus) {
+      if (horasUsadas + horasDoSlot(s.bienal) > HORAS_PREMIUM_PLUS_NACIONAL) {
+        return setErro(`Você já usou as ${HORAS_PREMIUM_PLUS_NACIONAL} horas do plano. Desmarque um horário para trocar.`);
+      }
+      return setEscolha([...escolha, s]);
+    }
     const exigidos = blocosExigidos(s.bienal, escolhidas.length);
     const doBienal = escolha.filter((x) => x.bienal === s.bienal);
     if (doBienal.length >= exigidos) {
@@ -196,8 +219,18 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
       <div>
         <h2 style={{ fontSize: "22px", fontWeight: 700, color: "#002776", marginBottom: "4px" }}>Minhas bienais</h2>
         <p style={{ fontSize: "13px", color: "#666", lineHeight: 1.6 }}>
-          Seu plano <strong>Autor Premium Nacional</strong> inclui a participação em bienais do coletivo. Você escolhe{" "}
-          <strong>uma bienal, com 4 horas de participação</strong>, ou <strong>duas bienais, com 2 horas em cada uma</strong>. Cada horário comporta até 4 autores.
+          {premiumPlus ? (
+            <>
+              Seu plano <strong>Autor Premium+ Nacional</strong> inclui <strong>{HORAS_PREMIUM_PLUS_NACIONAL} horas de participação</strong> em até{" "}
+              <strong>4 bienais</strong> do coletivo, sempre em blocos de 4 horas por bienal: você pode ficar 4h em cada uma das 4 bienais ou juntar mais horas em
+              menos bienais. Cada horário comporta até 4 autores.
+            </>
+          ) : (
+            <>
+              Seu plano <strong>Autor Premium Nacional</strong> inclui a participação em bienais do coletivo. Você escolhe{" "}
+              <strong>uma bienal, com 4 horas de participação</strong>, ou <strong>duas bienais, com 2 horas em cada uma</strong>. Cada horário comporta até 4 autores.
+            </>
+          )}
         </p>
       </div>
 
@@ -227,9 +260,9 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
       </div>
 
       <div style={card}>
-        <div style={{ fontWeight: 700, color: "#002776", marginBottom: "4px" }}>1. Escolha a bienal (uma ou duas)</div>
+        <div style={{ fontWeight: 700, color: "#002776", marginBottom: "4px" }}>1. {premiumPlus ? "Escolha as bienais (até quatro)" : "Escolha a bienal (uma ou duas)"}</div>
         <p style={{ fontSize: "12px", color: "#666", marginBottom: "12px" }}>
-          {escolhidas.length === 0 ? "Marque a bienal em que quer participar." : escolhidas.length === 1 ? "Com uma bienal você participa por 4 horas. Marque outra se preferir 2 horas em cada." : "Com duas bienais você participa por 2 horas em cada."}
+          {premiumPlus ? `${horasUsadas}h de ${HORAS_PREMIUM_PLUS_NACIONAL}h escolhidas. Em cada bienal, escolha de 4 em 4 horas.` : escolhidas.length === 0 ? "Marque a bienal em que quer participar." : escolhidas.length === 1 ? "Com uma bienal você participa por 4 horas. Marque outra se preferir 2 horas em cada." : "Com duas bienais você participa por 2 horas em cada."}
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "10px" }}>
           {BIENAIS_NACIONAL.map((b) => {
@@ -271,11 +304,11 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
               return (
                 <div key={b} style={{ border: "1px solid #E0E0E0", borderRadius: "8px", padding: "16px" }}>
                   <div style={{ fontWeight: 700, color: "#002776" }}>{CONFIG_BIENAL[b].nome}</div>
-                  <div style={{ fontSize: "13px", color: "#666", marginBottom: "10px" }}>{resumoDireito(b, escolhidas.length)}</div>
+                  <div style={{ fontSize: "13px", color: "#666", marginBottom: "10px" }}>{premiumPlus ? (CONFIG_BIENAL[b].blocos.uma === 1 ? "Cada escolha vale 4 horas (" + CONFIG_BIENAL[b].unidade + ")." : "Escolha blocos de 2h, de dois em dois (cada par vale 4 horas), seguidos ou separados.") : resumoDireito(b, escolhidas.length)}</div>
                   {travada ? (
                     <div style={{ fontSize: "13px", color: "#8A6116" }}>O prazo de troca dessa bienal já passou. Fale com a administração para mudar.</div>
                   ) : (
-                    <SeletorHorarios bienal={b} exigidos={blocosExigidos(b, escolhidas.length)} ocupacao={dados.ocupacao[b]} escolha={escolha} onToggle={alternarSlot} />
+                    <SeletorHorarios bienal={b} premiumPlus={premiumPlus} exigidos={blocosExigidos(b, escolhidas.length)} ocupacao={dados.ocupacao[b]} escolha={escolha} onToggle={alternarSlot} />
                   )}
                 </div>
               );

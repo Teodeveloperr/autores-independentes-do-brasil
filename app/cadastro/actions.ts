@@ -10,7 +10,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { validarSenha } from "@/lib/password";
 import { criarCadastroPendenteAssinatura, criarCadastroPendente, criarCadastroPendenteParcelado } from "@/lib/assinatura";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas } from "@/lib/asaas";
-import { PLANOS_PAGOS, PLANOS_VENDIDOS, valorPlanoPorMetodoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
+import { PLANOS_PAGOS, PLANOS_VENDIDOS, valorPlanoPorMetodoCentavos, valorPlanoUnicoCentavos, parcelasDisponiveisPlano, ehPlanoPagamentoUnico, type PlanoPagoSlug, type CicloAssinatura } from "@/lib/plans";
 import { verificarTurnstile } from "@/lib/turnstile";
 import { emailSchema, senhaNovaSchema, cpfSchema, textoSchema, primeiroErroZod } from "@/lib/validation";
 
@@ -112,7 +112,7 @@ export async function createAccount(
     return { error: "O plano Premium+ está disponível apenas no ciclo anual." };
   }
 
-  // Plano de pagamento único (Premium Nacional): sempre 12 meses, Pix à vista ou cartão em até 6x.
+  // Plano de pagamento único (Premium Nacional): sempre 12 meses, Pix à vista ou cartão em até 12x.
   const unico = planId !== "free" && ehPlanoPagamentoUnico(planId);
   if (unico) cycle = "anual";
 
@@ -206,7 +206,7 @@ export async function createAccount(
         planoSlug: planId,
         planoNome: plano.nome,
         ciclo: cycle,
-        valorCentavos: valorPlanoPorMetodoCentavos(planId, cycle, metodoPagamento),
+        valorCentavos: valorPlanoUnicoCentavos(planId, metodoPagamento, installmentCount),
         cpf,
         installmentCount: metodoPagamento === "parcelado" ? installmentCount : 1,
         formaUnica: metodoPagamento === "pix" ? "pix" : "cartao",

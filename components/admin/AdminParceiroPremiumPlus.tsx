@@ -56,7 +56,7 @@ export default function AdminParceiroPremiumPlus({
   chaveConfigurada: boolean;
 }) {
   const [listaAberta, setListaAberta] = useState(false);
-  const todos = pagamentos.filter((p) => p.plano === "Autor Premium+");
+  const todos = pagamentos.filter((p) => p.plano === "Autor Premium+" || p.plano === "Autor Premium+ Nacional");
 
   const soma = (lista: SubscriptionPaymentRow[], situacao?: Situacao) =>
     lista.filter((p) => !situacao || situacaoDe(p) === situacao).reduce((s, p) => s + parteDoParceiro(p), 0);

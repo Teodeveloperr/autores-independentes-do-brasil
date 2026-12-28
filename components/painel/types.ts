@@ -10,6 +10,8 @@ export type DadosBienalNacionalPainel = {
   ocupacao: Record<BienalNacionalId, Record<string, number>>;
   // Até quando o plano vale (AAAA-MM-DD), ou null.
   validoAte: string | null;
+  // Plano do autor: define se ele escolhe 4h (Nacional) ou 16h (Premium+ Nacional).
+  plano: string;
 };
 
 /** Dados da agenda da Bienal para o painel do autor Premium+ (só carregados para esse plano). */

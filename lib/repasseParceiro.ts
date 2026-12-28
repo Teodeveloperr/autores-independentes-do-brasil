@@ -2,7 +2,7 @@ import "server-only";
 import type { PedidoKitPagamento, SubscriptionPayment } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { criarTransferenciaPix } from "@/lib/asaas";
-import { valorParceiroPremiumPlusCentavos } from "@/lib/plans";
+import { planoTemRepasseParceiro, valorParceiroPlanoCentavos } from "@/lib/plans";
 import { valorParceiroKitCentavos } from "@/lib/kits";
 
 /**
@@ -11,7 +11,7 @@ import { valorParceiroKitCentavos } from "@/lib/kits";
  * (configurada pelo admin em Admin.premiumPlusPixKey), não por autor.
  */
 export async function processarRepasseParceiro(pagamento: SubscriptionPayment): Promise<{ ok: true } | { ok: false; erro: string }> {
-  if (pagamento.plano !== "Autor Premium+" || pagamento.repasseParceiroStatus === "transferido") {
+  if (!planoTemRepasseParceiro(pagamento.plano) || pagamento.repasseParceiroStatus === "transferido") {
     return { ok: true };
   }
 
@@ -35,7 +35,7 @@ export async function processarRepasseParceiro(pagamento: SubscriptionPayment): 
   // Teto de segurança: a fatia do parceiro nunca passa da proporção do que foi realmente pago. Pagamentos
   // antigos do parcelado foram gravados com o valor cheio (R$ 421,20) em CADA parcela; sem este teto, cada
   // parcela de R$ 75,00 repassaria R$ 421,20.
-  const proporcional = valorParceiroPremiumPlusCentavos(pagamento.valorCentavos);
+  const proporcional = valorParceiroPlanoCentavos(pagamento.plano, pagamento.valorCentavos);
   const valorRepasse = Math.min(pagamento.repasseParceiroValorCentavos ?? proporcional, proporcional);
 
   const transferencia = await criarTransferenciaPix({

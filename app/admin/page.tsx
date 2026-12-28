@@ -98,7 +98,7 @@ export default async function AdminPage() {
     prisma.membroEquipe.findMany({ orderBy: { createdAt: "asc" }, omit: { senhaHash: true } }),
     prisma.contratoConfig.findUnique({ where: { id: "unico" } }),
     prisma.author.findMany({
-      where: { plano: "Autor Premium+", status: "ativo" },
+      where: { plano: "Autor Premium+", status: "ativo" }, // só o Premium+ antigo usa o horário único de balcão
       orderBy: { nome: "asc" },
       select: { id: true, nome: true, email: true, reservaBienal: true },
     }),

@@ -497,7 +497,7 @@ export default function AdminReceitaView({
 
       <AdminParceiroPremiumPlus
         pagamentos={assinaturaPagamentos}
-        doMes={assinaturaPagamentos.filter((p) => p.plano === "Autor Premium+" && mesChave(p.createdAt) === mes)}
+        doMes={assinaturaPagamentos.filter((p) => (p.plano === "Autor Premium+" || p.plano === "Autor Premium+ Nacional") && mesChave(p.createdAt) === mes)}
         rotuloMes={mesLabel(mes)}
         chaveConfigurada={chaveParceiroConfigurada}
       />

@@ -16,7 +16,7 @@ import TurnstileWidget from "./TurnstileWidget";
 import PasswordInput from "./PasswordInput";
 import PasswordStrengthChecklist from "./PasswordStrengthChecklist";
 import { GENEROS } from "@/lib/genres";
-import { PLANOS_PAGOS, valorCicloCentavos, CICLO_MESES, parcelasDisponiveisPlano, PARCELAS_MAX_PLANO_UNICO, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME } from "@/lib/plans";
+import { PLANOS_PAGOS, type PlanoPagoSlug, valorCicloCentavos, CICLO_MESES, parcelasDisponiveisPlano, PARCELAS_MAX_PLANO_UNICO, ehPlanoPagamentoUnico, DESCONTO_PLANO_UNICO_ATE_PARCELAS, valorPlanoUnicoCentavos, descontoPlanoPercentual, valorPlanoPorMetodoCentavos, PREMIUM_PLUS_OFERTA_NOME } from "@/lib/plans";
 import OpcoesPagamentoPremiumPlus, { rotuloConfirmarPremiumPlus } from "./OpcoesPagamentoPremiumPlus";
 import OpcoesPagamentoNacional, { rotuloConfirmarNacional } from "./OpcoesPagamentoNacional";
 import { validarCpf } from "@/lib/cpf";
@@ -26,7 +26,7 @@ const PLANS: { id: PlanId; nome: string; desc: string; badge: string; disponivel
   { id: "free", nome: "Iniciante", desc: "Para começar sua jornada no coletivo", badge: "", disponivel: true },
   { id: "essencial", nome: "Autor Essencial", desc: "Tudo que você precisa para vender e divulgar", badge: "", disponivel: true },
   { id: "premiumNacional", nome: "Autor Premium Nacional", desc: "Máxima visibilidade e participação em até 2 bienais", badge: "", disponivel: true },
-  { id: "premiumPlus", nome: "Autor Premium+", desc: "Visibilidade, oportunidades e presença na Bienal 2027", badge: "★ MAIS COMPLETO", disponivel: true },
+  { id: "premiumPlusNacional", nome: "Autor Premium+ Nacional", desc: "Visibilidade total e 16h de participação em até 4 bienais", badge: "★ MAIS COMPLETO", disponivel: true },
 ];
 
 const CICLOS: { id: Cycle; label: string }[] = [
@@ -35,17 +35,15 @@ const CICLOS: { id: Cycle; label: string }[] = [
   { id: "anual", label: "Anual (menor preço)" },
 ];
 
-function brl(centavos: number) {
-  return "R$ " + (centavos / 100).toFixed(2).replace(".", ",");
-}
+import { brlMilhar as brl } from "@/lib/format";
 
 function priceFor(id: PlanId, cycle: Cycle) {
   if (id === "free") return { preco: brl(0), suffix: "/mês", precoCheio: undefined, oferta: 0 };
   // Premium+ só existe no ciclo anual — ignora o ciclo passado (o seletor nem aparece
   // quando esse plano está selecionado) e sempre mostra o preço anual fixo.
-  const cicloEfetivo = id === "premiumPlus" || id === "premiumNacional" ? "anual" : cycle;
+  const cicloEfetivo = id === "premiumPlus" || ehPlanoPagamentoUnico(id) ? "anual" : cycle;
   const totalCheio = valorCicloCentavos(PLANOS_PAGOS[id], cicloEfetivo);
-  const suffix = id === "premiumNacional" ? "por 12 meses" : cicloEfetivo === "anual" ? "/ano" : cicloEfetivo === "semestral" ? "/semestre" : "/mês";
+  const suffix = ehPlanoPagamentoUnico(id) ? "por 12 meses" : cicloEfetivo === "anual" ? "/ano" : cicloEfetivo === "semestral" ? "/semestre" : "/mês";
   // Oferta do Premium+: Pix e cartão à vista com desconto (o parcelado continua no valor cheio).
   const oferta = id === "premiumPlus" ? descontoPlanoPercentual("premiumPlus", "anual", "pix") : 0;
   if (oferta > 0) {
@@ -75,11 +73,13 @@ export default function CadastroWizard() {
   const planoParam = searchParams.get("plano");
   const cicloParam = searchParams.get("ciclo");
   const planoInicial: PlanId =
-    planoParam === "essencial" || planoParam === "premiumNacional" || planoParam === "premiumPlus"
+    planoParam === "essencial" || planoParam === "premiumNacional" || planoParam === "premiumPlusNacional"
       ? planoParam
       : planoParam === "premium"
         ? "premiumNacional" // o Premium antigo não é mais vendido: quem chega por link antigo vai para o Nacional
-        : "free";
+        : planoParam === "premiumPlus"
+          ? "premiumPlusNacional" // idem para o Premium+ antigo
+          : "free";
   const cicloInicial: Cycle = cicloParam === "semestral" || cicloParam === "anual" ? cicloParam : "mensal";
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -129,9 +129,9 @@ export default function CadastroWizard() {
   // Premium+ só existe no ciclo anual — o seletor de ciclo nem aparece quando esse plano
   // está selecionado, então usa sempre "anual" pra ele, independente do que `cycle` (que
   // guarda a última escolha feita pra Essencial/Premium) esteja no momento.
-  const planoUnico = plan === "premiumNacional";
+  const planoUnico = plan !== "free" && ehPlanoPagamentoUnico(plan);
   // Premium+ e Premium Nacional escolhem a forma de pagamento na própria tela (sem renovação automática no Nacional).
-  const escolhaNaTela = plan === "premiumPlus" || planoUnico;
+  const escolhaNaTela = planoUnico;
   const cicloEfetivo: Cycle = escolhaNaTela ? "anual" : cycle;
 
   function finish(metodoPagamento: "cartao" | "pix" | "parcelado", dadosCartao?: DadosCartao, installmentCountEscolhido?: number) {
@@ -193,11 +193,16 @@ export default function CadastroWizard() {
   // 1x e o número de meses do ciclo (6 no semestral, 12 no anual); se a escolha guardada
   // não existir mais nas opções do ciclo atual (ex.: trocou de anual pra semestral depois
   // de escolher 10x), o Math.min cai pro máximo válido em vez de sumir a seleção.
-  const installmentCountMax = planoUnico ? (PARCELAS_MAX_PLANO_UNICO.premiumNacional ?? 6) : CICLO_MESES[cicloEfetivo];
+  const installmentCountMax = planoUnico ? (PARCELAS_MAX_PLANO_UNICO[plan as PlanoPagoSlug] ?? 12) : CICLO_MESES[cicloEfetivo];
   const parcelasOpcoes = plan !== "free" ? parcelasDisponiveisPlano(plan, cicloEfetivo) : [];
-  const installmentCount = Math.min(parcelasEscolhidas ?? installmentCountMax, installmentCountMax);
+  // Plano de pagamento único: começa em 6x, o máximo com desconto.
+  const installmentCount = Math.min(parcelasEscolhidas ?? (planoUnico ? DESCONTO_PLANO_UNICO_ATE_PARCELAS : installmentCountMax), installmentCountMax);
   const installmentValueCentavos =
-    plan !== "free" && cicloEfetivo !== "mensal" ? Math.round(valorCicloCentavos(PLANOS_PAGOS[plan], cicloEfetivo) / installmentCount) : 0;
+    plan !== "free" && planoUnico
+      ? Math.round(valorPlanoUnicoCentavos(plan, "parcelado", installmentCount) / installmentCount)
+      : plan !== "free" && cicloEfetivo !== "mensal"
+        ? Math.round(valorCicloCentavos(PLANOS_PAGOS[plan], cicloEfetivo) / installmentCount)
+        : 0;
 
   function goToStep(n: 1 | 2) {
     if (n < step) {
@@ -353,7 +358,7 @@ export default function CadastroWizard() {
           )}
           {planoUnico && (
             <p style={{ fontSize: "12px", color: "#666", background: "#F6F6F6", padding: "10px 14px", borderRadius: "6px", marginBottom: "20px" }}>
-              O Premium Nacional é um pagamento único de R$ 129,90, válido por 12 meses (cartão em até 6x ou Pix à vista), sem renovação automática.
+              O {PLANOS_PAGOS[plan as PlanoPagoSlug].nome.replace("Autor ", "")} é um pagamento único de {brl(PLANOS_PAGOS[plan as PlanoPagoSlug].valorUnicoCentavos ?? 0)}, válido por 12 meses (Pix à vista ou cartão em até 12x), sem renovação automática. 10% de desconto no Pix e no cartão em até 6x.
             </p>
           )}
           {!escolhaNaTela && (
@@ -482,10 +487,10 @@ export default function CadastroWizard() {
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
-              {(plan === "premiumPlus" || plan === "premiumNacional") && metodoEscolhido ? (
+              {planoUnico && metodoEscolhido ? (
                 <>
                   <div style={{ fontSize: "24px", fontWeight: 700, color: "#002776" }}>
-                    {brl(valorPlanoPorMetodoCentavos(plan, "anual", metodoEscolhido))}
+                    {brl(planoUnico ? valorPlanoUnicoCentavos(plan, metodoEscolhido, installmentCount) : valorPlanoPorMetodoCentavos(plan, "anual", metodoEscolhido))}
                   </div>
                   <div style={{ fontSize: "12px", color: "#666" }}>
                     {metodoEscolhido === "parcelado" ? `${planoUnico ? "por 12 meses" : "/ano"} · ${installmentCount}x de ${brl(installmentValueCentavos)}` : planoUnico ? "por 12 meses" : "/ano"}
@@ -511,7 +516,7 @@ export default function CadastroWizard() {
           </div>
 
           {planoUnico && (
-            <OpcoesPagamentoNacional metodo={metodoEscolhido} onEscolher={setMetodoEscolhido} parcelas={installmentCount} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
+            <OpcoesPagamentoNacional slug={plan as PlanoPagoSlug} metodo={metodoEscolhido} onEscolher={setMetodoEscolhido} parcelas={installmentCount} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
           )}
           {plan === "premiumPlus" && (
             <OpcoesPagamentoPremiumPlus metodo={metodoEscolhido} onEscolher={setMetodoEscolhido} parcelas={installmentCount} onParcelas={setParcelasEscolhidas} desabilitado={pending} />
@@ -580,7 +585,7 @@ export default function CadastroWizard() {
                 disabled={pending || !metodoEscolhido}
                 style={{ flex: 1, background: metodoEscolhido ? "#009B3A" : "#BBB", color: "white", padding: "14px", fontWeight: 700, borderRadius: "6px", fontSize: "15px", opacity: pending ? 0.7 : 1 }}
               >
-                {pending ? "Aguarde..." : planoUnico ? rotuloConfirmarNacional(metodoEscolhido, installmentCount) : rotuloConfirmarPremiumPlus(metodoEscolhido, installmentCount)}
+                {pending ? "Aguarde..." : planoUnico ? rotuloConfirmarNacional(plan as PlanoPagoSlug, metodoEscolhido, installmentCount) : rotuloConfirmarPremiumPlus(metodoEscolhido, installmentCount)}
               </button>
             ) : metodoEscolhido === "cartao" ? (
               <button

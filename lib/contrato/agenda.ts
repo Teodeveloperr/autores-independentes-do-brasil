@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
+import { PLANOS_NACIONAIS } from "@/lib/plans";
 import {
   DIAS_BIENAL,
   ESPACOS,
@@ -51,7 +51,7 @@ export async function carregarOcupacao(
     db.reservaBienalNacional.findMany({
       where: {
         bienal: "rio",
-        author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+        author: { plano: { in: PLANOS_NACIONAIS }, status: "ativo" },
         ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
       },
       select: { dia: true, horaInicio: true },

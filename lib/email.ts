@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
-import { brl } from "@/lib/format";
+import { brl, brlMilhar } from "@/lib/format";
+import { PLANOS_PAGOS, valorPlanoUnicoCentavos } from "@/lib/plans";
 import { formatarReais, type ResultadoPreco } from "@/lib/precoImpressao";
 import { PREMIO_WHATSAPP_ESTORNO } from "@/lib/premio";
 import { PREMIO_NACIONAL_LINK_DIAS, PREMIO_NACIONAL_WHATSAPP } from "@/lib/premioNacional";
@@ -318,7 +319,7 @@ export async function sendPremiumDescontinuadoEmail(to: string, data: { dataReno
         <p style="font-size: 15px; line-height: 1.6;">
           Você pode ativar o novo <b>Autor Premium Nacional</b>, que mantém as mesmas funcionalidades do plano que você já usa
           e agora inclui o direito de <b>participar de até duas bienais</b>: 2 horas em cada uma, ou 4 horas em uma só.
-          É um pagamento único de R$ 129,90, válido por 12 meses, em até 6x no cartão ou no Pix à vista.
+          É um pagamento único de ${brlMilhar(PLANOS_PAGOS.premiumNacional.valorUnicoCentavos ?? 0)}, válido por 12 meses, em até 12x no cartão ou no Pix à vista (${brlMilhar(valorPlanoUnicoCentavos("premiumNacional", "pix", 1))} com 10% de desconto no Pix e no cartão em até 6x).
         </p>
         <p style="margin-top: 32px;">
           <a href="${data.assinarUrl}"

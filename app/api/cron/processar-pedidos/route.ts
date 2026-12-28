@@ -75,7 +75,7 @@ export async function GET(request: Request) {
   // de disponivelEm já estar preenchido, sem prazo de espera adicional (não tem confirmação
   // de recebimento física envolvida aqui, diferente do repasse de Order acima).
   const pagamentosParceiroPendentes = await prisma.subscriptionPayment.findMany({
-    where: { plano: "Autor Premium+", repasseParceiroStatus: { not: "transferido" }, disponivelEm: { not: null } },
+    where: { plano: { in: ["Autor Premium+", "Autor Premium+ Nacional"] }, repasseParceiroStatus: { not: "transferido" }, disponivelEm: { not: null } },
   });
   let repassesParceiroLiberados = 0;
   for (const pagamento of pagamentosParceiroPendentes) {
@@ -260,7 +260,7 @@ export async function GET(request: Request) {
 
   // Quem deixou o Premium Nacional (venceu e não renovou, ou foi bloqueado) perde as vagas nas bienais.
   const reservasNacionalLiberadas = await prisma.reservaBienalNacional.deleteMany({
-    where: { author: { OR: [{ plano: { not: "Autor Premium Nacional" } }, { status: { not: "ativo" } }] } },
+    where: { author: { OR: [{ plano: { notIn: ["Autor Premium Nacional", "Autor Premium+ Nacional"] } }, { status: { not: "ativo" } }] } },
   });
 
   return NextResponse.json({

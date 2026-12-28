@@ -10,6 +10,26 @@ import * as rio from "@/lib/contrato/config";
 import * as sergipe from "@/lib/contratoSergipe/config";
 import * as pernambuco from "@/lib/contratoPernambuco/config";
 import * as ceara from "@/lib/contratoCeara/config";
+import { PLANO_PREMIUM_PLUS_NACIONAL } from "@/lib/plans";
+
+/** Premium+ Nacional: 16h no total, em até 4 bienais, sempre em múltiplos de 4h por bienal. */
+export const HORAS_PREMIUM_PLUS_NACIONAL = 16;
+export const UNIDADES_PREMIUM_PLUS_NACIONAL = 4; // 4 unidades de 4h
+export const BIENAIS_MAX_NACIONAL = 2;
+export const BIENAIS_MAX_PREMIUM_PLUS_NACIONAL = 4;
+
+export function ehPremiumPlusNacionalPlano(plano: string | undefined): boolean {
+  return plano === PLANO_PREMIUM_PLUS_NACIONAL;
+}
+
+/** Horas de participação que um bloco vale (uma "unidade" de 4h tem `blocos.uma` blocos). */
+export function horasDoSlot(bienal: BienalNacionalId): number {
+  return 4 / CONFIG_BIENAL[bienal].blocos.uma;
+}
+
+export function horasEscolhidas(slots: SlotNacional[]): number {
+  return slots.reduce((soma, s) => soma + horasDoSlot(s.bienal), 0);
+}
 
 export const BIENAIS_NACIONAL = ["ceara", "sergipe", "rio", "pernambuco"] as const;
 export type BienalNacionalId = (typeof BIENAIS_NACIONAL)[number];
@@ -159,8 +179,10 @@ export function resumoDireito(bienal: BienalNacionalId, quantasBienais: number):
  */
 export function validarEscolhaNacional(
   selecao: SlotNacional[],
-  opcoes: { agora?: Date; validoAte?: string | null; existentes?: SlotNacional[] } = {}
+  opcoes: { agora?: Date; validoAte?: string | null; existentes?: SlotNacional[]; plano?: string } = {}
 ): string | null {
+  const premiumPlus = ehPremiumPlusNacionalPlano(opcoes.plano);
+  const maxBienais = premiumPlus ? BIENAIS_MAX_PREMIUM_PLUS_NACIONAL : BIENAIS_MAX_NACIONAL;
   const agora = opcoes.agora ?? new Date();
   const existentes = opcoes.existentes ?? [];
   if (selecao.length === 0) return "Escolha ao menos uma bienal, o dia e o horário.";
@@ -178,7 +200,7 @@ export function validarEscolhaNacional(
     porBienal.set(s.bienal, [...(porBienal.get(s.bienal) ?? []), s]);
   }
 
-  if (porBienal.size > 2) return "O plano dá direito a participar de até 2 bienais.";
+  if (porBienal.size > maxBienais) return `O plano dá direito a participar de até ${maxBienais} bienais.`;
 
   for (const [bienal, slots] of porBienal) {
     const c = CONFIG_BIENAL[bienal];
@@ -186,11 +208,16 @@ export function validarEscolhaNacional(
     if (!bienalAbertaParaTroca(bienal, agora)) {
       const iguais = antigos.length === slots.length && slots.every((s) => antigos.some((a) => chaveSlot(a) === chaveSlot(s)));
       if (!iguais) return `O prazo para trocar a participação na ${c.nome} já passou. Fale com a administração.`;
+      if (premiumPlus && slots.length % c.blocos.uma !== 0) return `A participação na ${c.nome} precisa ser em múltiplos de 4 horas.`;
       continue;
     }
     const mudou = !(antigos.length === slots.length && slots.every((s) => antigos.some((a) => chaveSlot(a) === chaveSlot(s))));
     if (mudou && !bienalDentroDoPlano(bienal, opcoes.validoAte ?? null)) {
       return `A ${c.nome} acontece depois do vencimento do seu plano. Renove o plano para participar.`;
+    }
+    if (premiumPlus) {
+      if (slots.length % c.blocos.uma !== 0) return `Na ${c.nome}, escolha de 4 em 4 horas (${c.blocos.uma === 1 ? "1 bloco" : c.blocos.uma + " blocos de 2h"} por vez).`;
+      continue;
     }
     const esperado = blocosExigidos(bienal, porBienal.size);
     if (slots.length !== esperado) {
@@ -198,6 +225,11 @@ export function validarEscolhaNacional(
         ? `Com uma só bienal, você participa por 4 horas: ${resumoDireito(bienal, 1).replace(/^Escolha/, "escolha")}`
         : `Com duas bienais, você participa por 2 horas em cada. ${c.nome}: ${resumoDireito(bienal, 2).replace(/^Escolha/, "escolha")}`;
     }
+  }
+  if (premiumPlus) {
+    const horas = horasEscolhidas(selecao);
+    if (horas < HORAS_PREMIUM_PLUS_NACIONAL) return `Distribua as ${HORAS_PREMIUM_PLUS_NACIONAL} horas do plano: faltam ${HORAS_PREMIUM_PLUS_NACIONAL - horas}h.`;
+    if (horas > HORAS_PREMIUM_PLUS_NACIONAL) return `O plano tem ${HORAS_PREMIUM_PLUS_NACIONAL} horas de participação: você escolheu ${horas}h.`;
   }
   return null;
 }

@@ -2,9 +2,25 @@
 // vendido. Quem contrata hoje leva o "Autor Premium Nacional" (mesmos benefícios + participação em bienais).
 export const PLANO_PREMIUM_NACIONAL = "Autor Premium Nacional";
 
-export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+"];
+// "Autor Premium+" é o plano ANTIGO: continua para quem já assina (recorrente), mas não é mais vendido.
+// Quem contrata hoje leva o "Autor Premium+ Nacional" (mesmos benefícios + 16h de participação em até 4 bienais).
+export const PLANO_PREMIUM_PLUS_NACIONAL = "Autor Premium+ Nacional";
 
-export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+"];
+export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
+
+export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
+
+/** O plano é Premium+ (antigo) ou Premium+ Nacional: mesmos benefícios de visibilidade, grupo e comissão. */
+export function ehPremiumPlusOuNacional(plano: string) {
+  return plano === "Autor Premium+" || plano === PLANO_PREMIUM_PLUS_NACIONAL;
+}
+
+/** Planos que dão direito a escolher bienal, dia e horário no painel (Nacional: 4h; Premium+ Nacional: 16h). */
+export const PLANOS_NACIONAIS = [PLANO_PREMIUM_NACIONAL, PLANO_PREMIUM_PLUS_NACIONAL];
+
+export function ehPlanoNacional(plano: string) {
+  return PLANOS_NACIONAIS.includes(plano);
+}
 
 /** O plano é Premium (antigo) ou Premium Nacional: mesmos benefícios de visibilidade. */
 export function ehPremiumOuNacional(plano: string) {
@@ -21,6 +37,7 @@ export const COMISSAO_PERCENTUAL: Record<string, number> = {
   "Autor Premium": 10,
   [PLANO_PREMIUM_NACIONAL]: 10,
   "Autor Premium+": 10,
+  [PLANO_PREMIUM_PLUS_NACIONAL]: 10,
 };
 
 /**
@@ -60,7 +77,7 @@ export function valorRepasseCentavosLiquido(
 }
 
 // Galeria de fotos completa (categorizada) e agenda de eventos.
-export const PLANOS_COM_RECURSOS_EXTRAS = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+"];
+export const PLANOS_COM_RECURSOS_EXTRAS = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
 
 export function podeUsarRecursosExtras(plano: string) {
   return PLANOS_COM_RECURSOS_EXTRAS.includes(plano);
@@ -73,6 +90,7 @@ export const PORTFOLIO_EVENTOS_MAX_INICIANTE = 3;
 // Ordem de destaque (Autores/Livros/Home) — maior primeiro.
 export const PLANO_RANK: Record<string, number> = {
   "Autor Premium+": 3,
+  [PLANO_PREMIUM_PLUS_NACIONAL]: 3,
   "Autor Premium": 2,
   [PLANO_PREMIUM_NACIONAL]: 2,
   "Autor Essencial": 1,
@@ -80,25 +98,25 @@ export const PLANO_RANK: Record<string, number> = {
 };
 
 // Planos que dão destaque na home e nas listagens (autores em destaque e seus livros recentes).
-export const PLANOS_COM_DESTAQUE = ["Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+"];
+export const PLANOS_COM_DESTAQUE = ["Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
 
 export function temDestaque(plano: string) {
   return PLANOS_COM_DESTAQUE.includes(plano);
 }
 
 export function temSeloVerificado(plano: string) {
-  return ehPremiumOuNacional(plano) || plano === "Autor Premium+";
+  return ehPremiumOuNacional(plano) || ehPremiumPlusOuNacional(plano);
 }
 
 export type NivelRelatorioVendas = "nenhum" | "basico" | "detalhado";
 
 export function relatorioVendasNivel(plano: string): NivelRelatorioVendas {
-  if (ehPremiumOuNacional(plano) || plano === "Autor Premium+") return "detalhado";
+  if (ehPremiumOuNacional(plano) || ehPremiumPlusOuNacional(plano)) return "detalhado";
   if (plano === "Autor Essencial") return "basico";
   return "nenhum";
 }
 
-export type PlanoPagoSlug = "essencial" | "premium" | "premiumNacional" | "premiumPlus";
+export type PlanoPagoSlug = "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional";
 
 export const PLANOS_PAGOS: Record<
   PlanoPagoSlug,
@@ -113,11 +131,14 @@ export const PLANOS_PAGOS: Record<
   essencial: { nome: "Autor Essencial", valorMensalCentavos: 2990, valorMensalAnualCentavos: 1990 },
   // Plano antigo: não é mais vendido (ver PLANOS_VENDIDOS); fica aqui para quem já assina.
   premium: { nome: "Autor Premium", valorMensalCentavos: 4990, valorMensalAnualCentavos: 3990 },
-  // Pagamento único de R$ 129,90 por 12 meses (cartão em até 6x ou Pix à vista), sem renovação automática.
-  premiumNacional: { nome: PLANO_PREMIUM_NACIONAL, valorMensalCentavos: 1083, valorMensalAnualCentavos: 1083, valorUnicoCentavos: 12990 },
+  // Pagamento único de R$ 1.290,90 por 12 meses (Pix à vista ou cartão em até 12x), sem renovação automática.
+  // 10% de desconto no Pix e no cartão em até 6x (ver valorPlanoUnicoCentavos).
+  premiumNacional: { nome: PLANO_PREMIUM_NACIONAL, valorMensalCentavos: 10758, valorMensalAnualCentavos: 10758, valorUnicoCentavos: 129090 },
   // Só vendido no ciclo anual (ver CICLOS_PLANO_PAGO) — valorMensalCentavos não é usado de
   // fato, mantido só por consistência de tipo. valorMensalAnualCentavos * 12 = R$ 900,00.
   premiumPlus: { nome: "Autor Premium+", valorMensalCentavos: 7500, valorMensalAnualCentavos: 7500 },
+  // Pagamento único de R$ 1.990,90 por 12 meses (Pix à vista ou cartão em até 12x); 10% de desconto no Pix e até 6x.
+  premiumPlusNacional: { nome: PLANO_PREMIUM_PLUS_NACIONAL, valorMensalCentavos: 16591, valorMensalAnualCentavos: 16591, valorUnicoCentavos: 199090 },
 };
 
 // Premium+ é vendido só no ciclo anual — parte do valor (ver PREMIUM_PLUS_VALOR_*) é
@@ -128,13 +149,29 @@ export const CICLOS_PLANO_PAGO: Record<PlanoPagoSlug, CicloAssinatura[]> = {
   premium: ["mensal", "semestral", "anual"],
   premiumNacional: ["anual"],
   premiumPlus: ["anual"],
+  premiumPlusNacional: ["anual"],
 };
 
 // Planos que podem ser contratados hoje (o Premium antigo só existe para quem já assina).
-export const PLANOS_VENDIDOS: PlanoPagoSlug[] = ["essencial", "premiumNacional", "premiumPlus"];
+export const PLANOS_VENDIDOS: PlanoPagoSlug[] = ["essencial", "premiumNacional", "premiumPlusNacional"];
 
 // Planos de pagamento único (sem renovação automática): cartão em até N parcelas ou Pix à vista.
-export const PARCELAS_MAX_PLANO_UNICO: Partial<Record<PlanoPagoSlug, number>> = { premiumNacional: 6 };
+export const PARCELAS_MAX_PLANO_UNICO: Partial<Record<PlanoPagoSlug, number>> = { premiumNacional: 12, premiumPlusNacional: 12 };
+
+// Desconto dos planos de pagamento único: vale no Pix à vista e no cartão em até N parcelas (de N+1 em diante, valor cheio).
+export const DESCONTO_PLANO_UNICO_PERCENTUAL = 10;
+export const DESCONTO_PLANO_UNICO_ATE_PARCELAS = 6;
+
+/** O pagamento único tem desconto nessa forma? Pix à vista ou cartão em até DESCONTO_PLANO_UNICO_ATE_PARCELAS parcelas. */
+export function planoUnicoTemDesconto(metodo: "pix" | "cartao" | "parcelado", parcelas: number): boolean {
+  return metodo === "pix" || parcelas <= DESCONTO_PLANO_UNICO_ATE_PARCELAS;
+}
+
+/** Valor total cobrado de um plano de pagamento único na forma escolhida (já com o desconto, quando vale). */
+export function valorPlanoUnicoCentavos(slug: PlanoPagoSlug, metodo: "pix" | "cartao" | "parcelado", parcelas: number): number {
+  const cheio = PLANOS_PAGOS[slug].valorUnicoCentavos ?? 0;
+  return planoUnicoTemDesconto(metodo, metodo === "parcelado" ? parcelas : 1) ? Math.round((cheio * (100 - DESCONTO_PLANO_UNICO_PERCENTUAL)) / 100) : cheio;
+}
 
 export function ehPlanoPagamentoUnico(slug: PlanoPagoSlug): boolean {
   return slug in PARCELAS_MAX_PLANO_UNICO;
@@ -183,6 +220,18 @@ export function valorPlanoPorMetodoCentavos(slug: PlanoPagoSlug, ciclo: CicloAss
  */
 export function valorParceiroPremiumPlusCentavos(valorPagoCentavos: number): number {
   return Math.round((valorPagoCentavos * PREMIUM_PLUS_VALOR_PARCEIRO_CENTAVOS) / (PREMIUM_PLUS_VALOR_BASE_CENTAVOS + PREMIUM_PLUS_VALOR_PARCEIRO_CENTAVOS));
+}
+
+// Repasse ao parceiro (Pix automático): Premium+ antigo = 46,8% do valor; Premium+ Nacional = 50%.
+export const PREMIUM_PLUS_NACIONAL_REPASSE_PERCENTUAL = 50;
+export function planoTemRepasseParceiro(plano: string) {
+  return ehPremiumPlusOuNacional(plano);
+}
+/** Parte de um pagamento (já com desconto, de cada parcela etc.) que vai para o parceiro, conforme o plano. */
+export function valorParceiroPlanoCentavos(plano: string, valorPagoCentavos: number): number {
+  if (plano === PLANO_PREMIUM_PLUS_NACIONAL) return Math.round((valorPagoCentavos * PREMIUM_PLUS_NACIONAL_REPASSE_PERCENTUAL) / 100);
+  if (plano === "Autor Premium+") return valorParceiroPremiumPlusCentavos(valorPagoCentavos);
+  return 0;
 }
 
 export const CICLO_MESES: Record<CicloAssinatura, number> = { mensal: 1, semestral: 6, anual: 12 };
