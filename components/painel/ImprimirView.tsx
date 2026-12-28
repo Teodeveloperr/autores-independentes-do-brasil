@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { upload } from "@vercel/blob/client";
 import {
@@ -33,7 +33,6 @@ import {
   MIOLO_CORES,
   MIOLO_PAPEIS,
   STATUS_IMPRESSAO,
-  medidasDoFormato,
   numeroDoPedidoImpressao,
   prefixoImpressao,
   tamanhoLegivel,
@@ -142,76 +141,6 @@ async function abrirPdf(arquivo: File): Promise<ArquivoPdf> {
   return { arquivo, doc, paginas: doc.numPages, larguraCm: cm(v.width), alturaCm: cm(v.height), fechar };
 }
 
-/** Desenha uma página do PDF num canvas, na largura pedida. */
-function PaginaPdf({ doc, numero, largura }: { doc: PdfDoc; numero: number; largura: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    let cancelado = false;
-    let tarefa: { promise: Promise<void>; cancel: () => void } | null = null;
-    (async () => {
-      const pagina = await doc.getPage(numero);
-      const canvas = ref.current;
-      if (cancelado || !canvas) return;
-      const base = pagina.getViewport({ scale: 1 });
-      const densidade = Math.min(2, window.devicePixelRatio || 1);
-      const viewport = pagina.getViewport({ scale: (largura / base.width) * densidade });
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      canvas.style.width = `${largura}px`;
-      canvas.style.height = `${Math.round((largura / base.width) * base.height)}px`;
-      tarefa = pagina.render({ canvas, viewport, background: "#ffffff" });
-      await tarefa.promise.catch(() => undefined);
-    })().catch(() => undefined);
-    return () => {
-      cancelado = true;
-      tarefa?.cancel();
-    };
-  }, [doc, numero, largura]);
-
-  return <canvas ref={ref} role="img" aria-label={`Página ${numero}`} style={{ display: "block", background: "white" }} />;
-}
-
-type ItemConferencia = { nome: string; texto: string; ok: boolean };
-
-function conferir(e: EspecificacoesImpressao, capa: ArquivoPdf, miolo: ArquivoPdf): ItemConferencia[] {
-  const itens: ItemConferencia[] = [];
-  const medidas = medidasDoFormato(e.formato);
-
-  itens.push(
-    miolo.paginas === e.paginas
-      ? { nome: "Número de páginas", texto: `O PDF do miolo tem ${miolo.paginas} páginas, como informado no pedido.`, ok: true }
-      : { nome: "Número de páginas", texto: `O PDF do miolo tem ${miolo.paginas} páginas, mas o pedido informa ${e.paginas}. Corrija o número ou troque o arquivo.`, ok: false }
-  );
-
-  if (medidas) {
-    const sobraL = miolo.larguraCm - medidas.largura;
-    const sobraA = miolo.alturaCm - medidas.altura;
-    const tamanho = `${String(miolo.larguraCm).replace(".", ",")} x ${String(miolo.alturaCm).replace(".", ",")} cm`;
-    if (Math.abs(sobraL) <= 0.2 && Math.abs(sobraA) <= 0.2) {
-      itens.push({ nome: "Formato das páginas", texto: `As páginas do miolo medem ${tamanho}, igual ao formato escolhido.`, ok: true });
-    } else if (sobraL > 0 && sobraA > 0 && sobraL <= 1.5 && sobraA <= 1.5) {
-      itens.push({ nome: "Formato das páginas", texto: `As páginas do miolo medem ${tamanho}: o formato escolhido com margem de sangria.`, ok: true });
-    } else {
-      itens.push({ nome: "Formato das páginas", texto: `As páginas do miolo medem ${tamanho}, diferente do formato escolhido (${e.formato}).`, ok: false });
-    }
-
-    itens.push(
-      capa.larguraCm >= medidas.largura * 2
-        ? { nome: "Capa aberta", texto: "A largura da capa comporta contracapa, lombada e capa.", ok: true }
-        : { nome: "Capa aberta", texto: `A capa mede ${String(capa.larguraCm).replace(".", ",")} cm de largura. O esperado é um arquivo aberto, com contracapa, lombada e capa lado a lado.`, ok: false }
-    );
-  }
-
-  itens.push(
-    capa.paginas === 1
-      ? { nome: "Arquivo da capa", texto: "O PDF da capa tem uma página.", ok: true }
-      : { nome: "Arquivo da capa", texto: `O PDF da capa tem ${capa.paginas} páginas. O mais comum é uma página só; se a capa tiver impressão no verso (4x4), duas.`, ok: capa.paginas === 2 && e.capaCor.startsWith("4x4") }
-  );
-
-  return itens;
-}
-
 export default function ImprimirView({
   authorId = "",
   pedidos = [],
@@ -241,9 +170,6 @@ export default function ImprimirView({
   const [capa, setCapa] = useState<ArquivoPdf | null>(null);
   const [miolo, setMiolo] = useState<ArquivoPdf | null>(null);
   const [lendo, setLendo] = useState<Parte | null>(null);
-  const [etapa, setEtapa] = useState<"formulario" | "previa">("formulario");
-  const [aba, setAba] = useState<Parte>("miolo");
-  const [esquerda, setEsquerda] = useState(0);
   const [aceite, setAceite] = useState(false);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState<string | null>(null);
@@ -300,7 +226,6 @@ export default function ImprimirView({
       } else {
         miolo?.fechar();
         setMiolo(pdf);
-        setEsquerda(0);
         // Preenche o número de páginas a partir do arquivo quando o autor ainda não informou.
         // No kit o número de páginas é sempre o do arquivo enviado.
         setE((atual) => (atual.paginas > 0 && !kit ? atual : { ...atual, paginas: pdf.paginas }));
@@ -414,7 +339,6 @@ export default function ImprimirView({
       setMiolo(null);
       setE(ESPECIFICACOES_PADRAO);
       setAceite(false);
-      setEtapa("formulario");
       setPasta(pastaAleatoria());
       window.scrollTo({ top: 0 });
       router.refresh();
@@ -639,124 +563,6 @@ export default function ImprimirView({
     </>
   );
 
-  // ── Pré-impressão ────────────────────────────────────────────────────────────────────────────
-  if (etapa === "previa" && capa && miolo) {
-    const itens = conferir(e, capa, miolo);
-    const direita = esquerda + 1;
-    const larguraPagina = 230;
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
-          <div>
-            <button type="button" onClick={() => setEtapa("formulario")} style={{ background: "none", border: "none", padding: 0, color: "#002776", fontSize: "13px", fontWeight: 600, textDecoration: "underline" }}>
-              ← Voltar para o pedido
-            </button>
-            <h2 style={{ fontSize: "22px", fontWeight: 700, color: "#002776", margin: "6px 0 0" }}>Pré-impressão: {e.titulo.trim()}</h2>
-          </div>
-          <span style={{ background: "#FFF6CC", color: "#5c4800", fontSize: "13px", fontWeight: 700, padding: "8px 14px", borderRadius: "20px" }}>Ainda não enviado</span>
-        </div>
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "20px", alignItems: "flex-start" }}>
-          <div style={{ flex: "999 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: "16px" }}>
-            <section style={card}>
-              <h2 style={h2}>1. Seus arquivos como serão enviados</h2>
-              <div role="tablist" aria-label="Parte do livro" style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
-                {(["miolo", "capa"] as const).map((p) => (
-                  <button key={p} type="button" role="tab" aria-selected={aba === p} onClick={() => setAba(p)} style={{ ...chip(aba === p), padding: "0 18px" }}>
-                    {p === "miolo" ? "Miolo" : "Capa"}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ background: "#5E6470", borderRadius: "8px", padding: "24px 12px", display: "flex", justifyContent: "center", overflowX: "auto" }}>
-                {aba === "miolo" ? (
-                  <div style={{ display: "flex", boxShadow: "0 6px 20px rgba(0,0,0,0.35)" }}>
-                    <div style={{ width: `${larguraPagina}px`, minHeight: "120px", background: esquerda >= 1 ? "white" : "transparent", borderRight: "1px solid #DDD" }}>
-                      {esquerda >= 1 && <PaginaPdf doc={miolo.doc} numero={esquerda} largura={larguraPagina} />}
-                    </div>
-                    <div style={{ width: `${larguraPagina}px`, minHeight: "120px", background: direita <= miolo.paginas ? "white" : "transparent" }}>
-                      {direita <= miolo.paginas && <PaginaPdf doc={miolo.doc} numero={direita} largura={larguraPagina} />}
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ boxShadow: "0 6px 20px rgba(0,0,0,0.35)" }}>
-                    <PaginaPdf doc={capa.doc} numero={1} largura={460} />
-                  </div>
-                )}
-              </div>
-
-              {aba === "miolo" ? (
-                <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "14px", marginTop: "14px" }}>
-                  <button type="button" onClick={() => setEsquerda((n) => Math.max(0, n - 2))} disabled={esquerda === 0} aria-label="Páginas anteriores" style={{ minWidth: "44px", minHeight: "44px", background: "white", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "16px", color: "#002776", opacity: esquerda === 0 ? 0.4 : 1 }}>
-                    ←
-                  </button>
-                  <div style={{ fontSize: "14px", fontWeight: 500, minWidth: "190px", textAlign: "center" }}>
-                    {esquerda >= 1 && direita <= miolo.paginas ? `Páginas ${esquerda} e ${direita}` : `Página ${esquerda >= 1 ? esquerda : direita}`} de {miolo.paginas}
-                  </div>
-                  <button type="button" onClick={() => setEsquerda((n) => (n + 2 <= miolo.paginas ? n + 2 : n))} disabled={esquerda + 2 > miolo.paginas} aria-label="Próximas páginas" style={{ minWidth: "44px", minHeight: "44px", background: "white", border: "1px solid #CFCFCF", borderRadius: "6px", fontSize: "16px", color: "#002776", opacity: esquerda + 2 > miolo.paginas ? 0.4 : 1 }}>
-                    →
-                  </button>
-                </div>
-              ) : (
-                <p style={{ margin: "14px 0 0", fontSize: "13px", color: "#555", textAlign: "center" }}>Primeira página do arquivo da capa ({capa.arquivo.name}).</p>
-              )}
-            </section>
-
-            <section style={card}>
-              <h2 style={{ ...h2, marginBottom: "4px" }}>2. Verificação automática</h2>
-              <p style={{ margin: "0 0 14px", fontSize: "13px", color: "#555" }}>Checagem básica feita aqui no seu navegador. A conferência completa dos arquivos é feita pela gráfica.</p>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
-                {itens.map((i) => (
-                  <li key={i.nome} style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "flex-start", border: "1px solid #E0E0E0", borderRadius: "6px", padding: "12px 14px" }}>
-                    <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                      <div style={{ fontSize: "14px", fontWeight: 700 }}>{i.nome}</div>
-                      <div style={{ fontSize: "13px", color: "#555", lineHeight: 1.5, marginTop: "2px" }}>{i.texto}</div>
-                    </div>
-                    <span style={{ background: i.ok ? "#E3F4EA" : "#FFF6CC", color: i.ok ? "#0a6130" : "#5c4800", fontSize: "12px", fontWeight: 700, padding: "4px 10px", borderRadius: "12px", whiteSpace: "nowrap" }}>
-                      {i.ok ? "Tudo certo" : "Precisa da sua atenção"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section style={{ ...card, display: "flex", flexDirection: "column", gap: "14px" }}>
-              <h2 style={{ ...h2, margin: 0 }}>3. Enviar o pedido</h2>
-              <p style={{ margin: 0, fontSize: "13px", color: "#555", lineHeight: 1.6 }}>
-                {kit ? "Ao enviar, nossa equipe recebe as especificações e os arquivos, e responde por e-mail com o orçamento e os próximos passos. Nada é cobrado agora." : "Ao finalizar, você vai para a página de pagamento (Pix ou cartão) com o valor dos livros mais o frete. Com o pagamento confirmado, nossa equipe recebe o pedido e os arquivos e entra em contato por e-mail com a prova e os próximos passos."}
-              </p>
-              {confirmacao}
-              {blocoErro}
-              {enviando && <div role="status" style={{ fontSize: "13px", color: "#002776", fontWeight: 600 }}>{enviando}</div>}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                <button type="button" onClick={enviar} disabled={!!enviando} style={{ ...botaoVerde, opacity: enviando ? 0.6 : 1 }}>
-                  {enviando ? "Enviando..." : kit ? "Finalizar pedido" : "Pagar e finalizar pedido"}
-                </button>
-                <button type="button" onClick={() => setEtapa("formulario")} disabled={!!enviando} style={botaoBorda}>
-                  Voltar e trocar os arquivos
-                </button>
-              </div>
-            </section>
-          </div>
-
-          <aside style={{ flex: "1 1 280px", minWidth: 0, display: "flex", flexDirection: "column", gap: "16px" }}>
-            {blocoResumo}
-            <div style={card}>
-              <h2 style={{ ...h2, fontSize: "15px", marginBottom: "10px" }}>Antes de enviar, confira</h2>
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", lineHeight: 1.7, color: "#444" }}>
-                <li>Título, nome do autor e ISBN na capa</li>
-                <li>Texto da lombada centralizado</li>
-                <li>Numeração e ordem das páginas</li>
-                <li>Imagens nítidas e sem cortes</li>
-                <li>Margens e quebras de capítulo</li>
-              </ul>
-            </div>
-          </aside>
-        </div>
-      </div>
-    );
-  }
-
   // ── Formulário do pedido ─────────────────────────────────────────────────────────────────────
   const caixaArquivo = (parte: Parte, pdf: ArquivoPdf | null, titulo: string, dica: string) => (
     <div style={{ border: "2px dashed #CFCFCF", borderRadius: "8px", padding: "18px", textAlign: "center", display: "flex", flexDirection: "column", gap: "6px", alignItems: "center" }}>
@@ -817,7 +623,7 @@ export default function ImprimirView({
       <div style={{ background: "#002776", color: "white", borderRadius: "12px", padding: "22px 24px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "18px" }}>
         {[
           ["1", "Configure o livro", "Formato, papel, encadernação e tiragem."],
-          ["2", "Envie capa e miolo", "Os PDFs são conferidos antes do envio."],
+          ["2", "Envie capa e miolo", "Capa e miolo em PDF."],
           kit ? ["3", "Receba o orçamento", "Nossa equipe responde por e-mail."] : ["3", "Pague e acompanhe", "Pix ou cartão, com o frete junto."],
         ].map(([n, titulo, texto]) => (
           <div key={n} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
