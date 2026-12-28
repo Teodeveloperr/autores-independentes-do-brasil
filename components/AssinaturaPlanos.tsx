@@ -33,7 +33,6 @@ function PlanoPagoCard({
   isLoggedIn,
   planoAtual,
   planoParceladoAte,
-  notaDesconto,
 }: {
   slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional";
   ciclo: CicloAssinatura;
@@ -43,8 +42,6 @@ function PlanoPagoCard({
   isLoggedIn: boolean;
   planoAtual: string;
   planoParceladoAte: Date | null;
-  /** Mostra o asterisco explicativo do desconto em bienais abaixo do botão de assinar. */
-  notaDesconto?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<AssinarState, FormData>(iniciarAssinatura, undefined);
   const [metodoEscolhido, setMetodoEscolhido] = useState<"cartao" | null>(null);
@@ -357,9 +354,6 @@ function PlanoPagoCard({
           )}
         </form>
       )}
-      {notaDesconto && (
-        <p style={{ fontSize: "12px", color: "#666", textAlign: "center", margin: 0 }}>* Desconto para pagamentos à vista no cartão ou Pix</p>
-      )}
     </div>
   );
 }
@@ -446,7 +440,6 @@ export default function AssinaturaPlanos({
 
         <PlanoPagoCard
           slug="premiumNacional"
-          notaDesconto
           ciclo={ciclo}
           isLoggedIn={isLoggedIn}
           planoAtual={planoAtual}
@@ -458,7 +451,6 @@ export default function AssinaturaPlanos({
             "Destaque na página inicial",
             "Selo de perfil verificado",
             "Participação em até 2 bienais: 2h em cada uma, ou 4h em uma só",
-            "Desconto de 10%* em bienais",
             "Relatório de vendas detalhado",
             "Prioridade no suporte",
           ]}
@@ -466,7 +458,6 @@ export default function AssinaturaPlanos({
 
         <PlanoPagoCard
           slug="premiumPlusNacional"
-          notaDesconto
           ciclo={ciclo}
           destaqueLabel="★ MAIS COMPLETO"
           elevado
@@ -481,7 +472,6 @@ export default function AssinaturaPlanos({
             "Taxa de 20% sobre o valor de capa, que fica com o coletivo (máquina de cartão, logística etc.)",
             "Acesso ao Grupo Premium exclusivo",
             "Acesso a editais e chamadas exclusivas",
-            "Desconto de 10%* em bienais",
           ]}
         />
       </div>

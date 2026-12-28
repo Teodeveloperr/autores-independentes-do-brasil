@@ -33,7 +33,6 @@ const PILARES = [
     titulo: "Presença",
     itens: [
       "Comissão reduzida a 10% nas vendas",
-      "10% de desconto nos pacotes de participação na Bienal do Livro",
       "Relatório detalhado de vendas e desempenho",
     ],
   },

@@ -72,9 +72,6 @@ export default function AssinaturaPremiumPopup({
             <span>✅</span><span>Acesso exclusivo a editais, concursos e chamadas literárias de todo o Brasil</span>
           </div>
           <div style={{ fontSize: "13px", color: "#262626", display: "flex", gap: "8px" }}>
-            <span>✅</span><span>Desconto de 10%* em pacotes de Bienal</span>
-          </div>
-          <div style={{ fontSize: "13px", color: "#262626", display: "flex", gap: "8px" }}>
             <span>✅</span><span>Tudo do Autor Essencial, com destaque total nas páginas do coletivo</span>
           </div>
         </div>
@@ -103,7 +100,6 @@ export default function AssinaturaPremiumPopup({
             Quero ser Premium+ Nacional
           </Link>
         )}
-        <p style={{ fontSize: "12px", color: "#666", textAlign: "center", margin: "8px 0 0" }}>* Desconto para pagamentos à vista no cartão ou Pix</p>
         <button
           onClick={fechar}
           style={{ display: "block", width: "100%", marginTop: "12px", background: "none", border: "none", color: "#002776", fontWeight: 600, fontSize: "12px", cursor: "pointer" }}
