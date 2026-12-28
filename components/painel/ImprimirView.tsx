@@ -335,14 +335,6 @@ export default function ImprimirView({
     return null;
   }
 
-  function abrirPrevia() {
-    const p = problema();
-    if (p) return setErro(p);
-    setErro("");
-    setEtapa("previa");
-    window.scrollTo({ top: 0 });
-  }
-
   async function enviar() {
     const p = problema();
     if (p) return setErro(p);
@@ -825,7 +817,7 @@ export default function ImprimirView({
       <div style={{ background: "#002776", color: "white", borderRadius: "12px", padding: "22px 24px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "18px" }}>
         {[
           ["1", "Configure o livro", "Formato, papel, encadernação e tiragem."],
-          ["2", "Envie capa e miolo", "Folheie a pré-impressão antes de enviar."],
+          ["2", "Envie capa e miolo", "Os PDFs são conferidos antes do envio."],
           kit ? ["3", "Receba o orçamento", "Nossa equipe responde por e-mail."] : ["3", "Pague e acompanhe", "Pix ou cartão, com o frete junto."],
         ].map(([n, titulo, texto]) => (
           <div key={n} style={{ display: "flex", gap: "12px", alignItems: "flex-start" }}>
@@ -965,14 +957,11 @@ export default function ImprimirView({
             {blocoErro}
             {enviando && <div role="status" style={{ fontSize: "13px", color: "#002776", fontWeight: 600 }}>{enviando}</div>}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-              <button type="button" onClick={abrirPrevia} disabled={!!enviando} style={botaoBorda}>
-                Visualizar pré-impressão
-              </button>
               <button type="button" onClick={enviar} disabled={!!enviando} style={{ ...botaoVerde, opacity: enviando ? 0.6 : 1 }}>
                 {enviando ? "Enviando..." : kit ? "Finalizar pedido" : "Pagar e finalizar pedido"}
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: "12px", color: "#555" }}>Na pré-impressão você folheia a capa e o miolo e também pode finalizar o pedido de lá.{kit ? " Nada é cobrado agora: o orçamento chega por e-mail." : " O pagamento é feito em seguida, na página segura da Asaas."}</p>
+            <p style={{ margin: 0, fontSize: "12px", color: "#555" }}>{kit ? "Nada é cobrado agora: o orçamento chega por e-mail." : "O pagamento é feito em seguida, na página segura da Asaas."}</p>
           </section>
         </div>
 
