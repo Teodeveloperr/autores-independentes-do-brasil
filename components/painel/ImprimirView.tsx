@@ -10,7 +10,10 @@ import {
   iniciarEnvioImpressaoKit,
   iniciarEnvioImpressaoPublico,
   solicitarOrcamentoImpressao,
+  cotarFreteImpressao,
 } from "@/app/painel/impressaoActions";
+import type { OpcaoFrete } from "@/lib/melhorEnvio";
+import { formatarCep, normalizarCep } from "@/lib/pacoteImpressao";
 import { ESPECIFICACOES_FIXAS_KIT, itensDeImpressaoDoKit } from "@/lib/kits";
 import type { SessaoEnvioPublico } from "@/lib/impressaoPublico";
 import {
@@ -244,6 +247,26 @@ export default function ImprimirView({
   const [enviando, setEnviando] = useState<string | null>(null);
   const [enviado, setEnviado] = useState<string | null>(null);
   const [pasta, setPasta] = useState(pastaAleatoria);
+  // Frete (opcional): CEP de entrega e a cotação do Melhor Envio. Muda alguma especificação do livro, a cotação perde a validade.
+  const [cep, setCep] = useState("");
+  type EstadoFrete = { chave: string; carregando: boolean; opcoes: OpcaoFrete[]; escolhido: string; mensagem: string };
+  const [freteBruto, setFrete] = useState<EstadoFrete>({ chave: "", carregando: false, opcoes: [], escolhido: "", mensagem: "" });
+  // A cotação só vale para as especificações de quando foi calculada: mudou o livro ou o CEP, ela some.
+  const chaveFrete = [e.formato, e.paginas, e.tiragem, e.mioloPapel, e.mioloCor, e.capaPapel, e.capaCor, e.encadernacao, e.orelhas, cep].join("|");
+  const frete: EstadoFrete = freteBruto.chave === chaveFrete ? freteBruto : { chave: chaveFrete, carregando: false, opcoes: [], escolhido: "", mensagem: "" };
+
+  async function calcularFrete() {
+    const chave = chaveFrete;
+    if (!normalizarCep(cep)) return setFrete({ chave, carregando: false, opcoes: [], escolhido: "", mensagem: "Informe um CEP com 8 números." });
+    setFrete({ chave, carregando: true, opcoes: [], escolhido: "", mensagem: "" });
+    try {
+      const r = await cotarFreteImpressao(e, cep);
+      if (r.ok) setFrete({ chave, carregando: false, opcoes: r.opcoes, escolhido: r.opcoes[0]?.id ?? "", mensagem: "" });
+      else setFrete({ chave, carregando: false, opcoes: [], escolhido: "", mensagem: r.mensagem });
+    } catch {
+      setFrete({ chave, carregando: false, opcoes: [], escolhido: "", mensagem: "Não foi possível calcular o frete agora. A nossa equipe confirma depois." });
+    }
+  }
 
   const mudar = <K extends keyof EspecificacoesImpressao>(chave: K, valor: EspecificacoesImpressao[K]) => {
     setE((atual) => ({ ...atual, [chave]: valor }));
@@ -291,6 +314,7 @@ export default function ImprimirView({
     if (kit && miolo.paginas > kit.paginasMax) {
       return `O ${kit.nome} inclui livros de até ${kit.paginasMax} páginas, e o seu miolo tem ${miolo.paginas}. Reduza o livro ou fale com a nossa equipe.`;
     }
+    if (!kit && cep.trim() && !normalizarCep(cep)) return "Informe o CEP de entrega com 8 números ou deixe o campo em branco.";
     if (publico) {
       if (orc.nome.trim().length < 2) return "Informe o seu nome.";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orc.email.trim())) return "Informe um e-mail válido.";
@@ -356,6 +380,7 @@ export default function ImprimirView({
       await subir("miolo", miolo);
 
       setEnviando("Registrando o pedido...");
+      const entrega = !kit && cep.trim() ? { cep, servicoId: frete.escolhido } : undefined;
       const r = kit && sessao
         ? await enviarPedidoImpressaoKit(
             kit.token,
@@ -363,8 +388,8 @@ export default function ImprimirView({
             { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }
           )
         : sessao
-        ? await enviarPedidoImpressaoPublico(e, { nome: orc.nome, email: orc.email, telefone: orc.telefone }, { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name })
-        : await enviarPedidoImpressao(e, { pasta, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name });
+        ? await enviarPedidoImpressaoPublico(e, { nome: orc.nome, email: orc.email, telefone: orc.telefone }, { sessao, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega)
+        : await enviarPedidoImpressao(e, { pasta, capaNome: capa.arquivo.name, mioloNome: miolo.arquivo.name }, entrega);
       if (r.error || !r.numero) {
         setErro(r.error ?? "Não foi possível enviar o pedido.");
         return;
@@ -502,6 +527,44 @@ export default function ImprimirView({
           ) : (
             <p role="status" style={{ margin: 0, fontSize: "13px", color: preco.motivo === "invalido" ? "#A93226" : "#555", lineHeight: 1.5 }}>{preco.mensagem}</p>
           )}
+        </div>
+      )}
+      {!kit && (
+        <div style={{ marginTop: "16px", paddingTop: "14px", borderTop: "1px solid #E5E5E5" }}>
+          <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "#002776", marginBottom: "8px" }}>Frete (opcional)</div>
+          <label htmlFor="cep-entrega" style={{ ...rotulo, fontSize: "12px" }}>CEP de entrega</label>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <input
+              id="cep-entrega"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="00000-000"
+              value={cep}
+              onChange={(ev) => { setCep(formatarCep(ev.target.value)); setErro(""); }}
+              style={{ ...campo, padding: "10px" }}
+            />
+            <button type="button" onClick={calcularFrete} disabled={frete.carregando || !preco?.ok} style={{ ...botaoBorda, minHeight: "42px", padding: "0 16px", fontSize: "13px", whiteSpace: "nowrap", opacity: frete.carregando || !preco?.ok ? 0.6 : 1 }}>
+              {frete.carregando ? "Calculando..." : "Calcular frete"}
+            </button>
+          </div>
+          {frete.mensagem && <p role="status" style={{ margin: "8px 0 0", fontSize: "12px", color: "#A93226", lineHeight: 1.5 }}>{frete.mensagem}</p>}
+          {frete.opcoes.length > 0 && (
+            <div role="radiogroup" aria-label="Opções de frete" style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "10px" }}>
+              {frete.opcoes.map((o) => (
+                <label key={o.id} style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "13px", padding: "8px 10px", border: o.id === frete.escolhido ? "2px solid #009B3A" : "1px solid #CFCFCF", borderRadius: "6px", cursor: "pointer" }}>
+                  <input type="radio" name="frete" checked={o.id === frete.escolhido} onChange={() => setFrete({ ...frete, escolhido: o.id })} style={{ accentColor: "#009B3A" }} />
+                  <span style={{ flex: 1 }}>
+                    {o.nome}
+                    <span style={{ display: "block", fontSize: "11px", color: "#666" }}>{o.prazoDias > 0 ? `${o.prazoDias} dia${o.prazoDias === 1 ? "" : "s"} úteis, ` : ""}{o.caixas} caixa{o.caixas === 1 ? "" : "s"}</span>
+                  </span>
+                  <strong>{formatarReais(o.centavos)}</strong>
+                </label>
+              ))}
+            </div>
+          )}
+          <p style={{ margin: "8px 0 0", fontSize: "11px", color: "#666", lineHeight: 1.5 }}>
+            Estimativa pelo peso e tamanho dos livros. A nossa equipe confirma o valor final do frete. Sem CEP, calculamos depois.
+          </p>
         </div>
       )}
     </div>

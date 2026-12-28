@@ -258,6 +258,10 @@ Cópia separada do contrato de Pernambuco, sem o pacote Lançamento (código em 
 - **Repasse:** 90% de cada pagamento por Pix para o Instituto (`lib/contratoCeara/repasse.ts`; variáveis `CEARA_PIX_CHAVE` / `CEARA_PIX_TIPO`).
 - **Abertura ao público:** só com `CONTRATO_CEARA_ABERTO=true`; texto é rascunho para revisão do advogado. **Admin:** aba "Contratos Ceará". **Grupo de WhatsApp:** `GRUPO_BIENAL_CEARA_URL`.
 
+## Frete do pedido de impressão (Melhor Envio)
+
+O cliente informa o CEP de entrega (opcional) em `/imprimir` e no painel, e o site cota o frete pela API do Melhor Envio (`lib/melhorEnvio.ts`). **Só cota**: não compra etiqueta nem mexe em carteira. O peso e as caixas saem de uma estimativa pelas especificações do livro (`lib/pacoteImpressao.ts`: gramatura do papel, páginas, formato, encadernação; até 20 kg por caixa, caixas equilibradas), então o valor é uma **estimativa** e a equipe confirma o frete final. Variáveis: `MELHOR_ENVIO_TOKEN` (token pessoal, permissão `shipping-calculate`), `MELHOR_ENVIO_CEP_ORIGEM` (CEP de onde a gráfica despacha os livros) e, opcional, `MELHOR_ENVIO_URL` (sandbox). Sem elas, ou se a API falhar, o pedido segue normalmente com "frete a confirmar". O pedido guarda `cepEntrega`, `freteCentavos` e `freteServico` (migration 80); aparecem no admin, na área da equipe e nos e-mails do pedido. Pedidos de kit da Bienal não têm frete.
+
 ## Mercado Pago (legado)
 
 Há código de assinaturas antigas (`/api/webhooks/mercadopago`) e de vínculo de conta de autor (`/api/auth/mercadopago`). O fluxo

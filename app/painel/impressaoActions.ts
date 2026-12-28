@@ -30,6 +30,8 @@ import { ESPECIFICACOES_FIXAS_KIT, kitPorId } from "@/lib/kits";
 import { emailSchema } from "@/lib/validation";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { linhasDoPedido, linksDoPedido } from "@/lib/impressaoPedido";
+import { cotarFretePedido, descreverOpcaoFrete, type ResultadoCotacao } from "@/lib/melhorEnvio";
+import { normalizarCep } from "@/lib/pacoteImpressao";
 
 // Pedido de impressão de livro. Os PDFs já subiram direto do navegador para o armazenamento privado
 // (rota /api/painel/impressao/upload); aqui o servidor confere tudo de novo, grava o pedido e avisa a
@@ -38,6 +40,29 @@ import { linhasDoPedido, linksDoPedido } from "@/lib/impressaoPedido";
 
 type Remetente = { authorId: string | null; nome: string; email: string; telefone: string | null };
 type Arquivos = { pasta: string; capaNome: string; mioloNome: string };
+/** Entrega escolhida na tela: CEP e, se calculou o frete, o código do serviço escolhido. */
+export type EntregaPedido = { cep: string; servicoId: string };
+
+/** Valor do pedido (centavos) para o seguro da cotação; undefined se as especificações não fecham preço. */
+function valorDoPedido(dados: EspecificacoesImpressao): number | undefined {
+  const p = calcularPrecoImpressao(dados);
+  return p.ok ? p.totalCentavos : undefined;
+}
+
+/**
+ * Confere o CEP e, se a pessoa escolheu uma opção, cota de novo no servidor (o preço do navegador não vale).
+ * Devolve os campos de entrega do pedido, ou um erro de CEP inválido.
+ */
+async function resolverEntrega(dados: EspecificacoesImpressao, entrega?: EntregaPedido): Promise<{ error: string } | { campos: { cepEntrega: string | null; freteCentavos: number | null; freteServico: string | null } }> {
+  const vazio = { cepEntrega: null, freteCentavos: null, freteServico: null };
+  if (!entrega || !String(entrega.cep ?? "").trim()) return { campos: vazio };
+  const cep = normalizarCep(entrega.cep);
+  if (!cep) return { error: "Informe o CEP de entrega com 8 números ou deixe o campo em branco." };
+  if (!entrega.servicoId) return { campos: { ...vazio, cepEntrega: cep } };
+  const r = await cotarFretePedido(dados, cep, valorDoPedido(dados));
+  const o = r.ok ? r.opcoes.find((x) => x.id === entrega.servicoId) : undefined;
+  return { campos: { cepEntrega: cep, freteCentavos: o?.centavos ?? null, freteServico: o ? descreverOpcaoFrete(o) : null } };
+}
 
 function limparEspecificacoes(especificacoes: EspecificacoesImpressao): EspecificacoesImpressao {
   const temIsbn = !!especificacoes.temIsbn;
@@ -59,7 +84,8 @@ async function registrarPedido(
   dono: string,
   dados: EspecificacoesImpressao,
   arquivos: Arquivos,
-  kit?: { id: string; nome: string; numero: number }
+  kit?: { id: string; nome: string; numero: number },
+  entrega?: EntregaPedido
 ): Promise<{ error?: string; numero?: string }> {
   const capaPath = `${prefixoImpressao(dono, arquivos.pasta)}capa.pdf`;
   const mioloPath = `${prefixoImpressao(dono, arquivos.pasta)}miolo.pdf`;
@@ -85,6 +111,9 @@ async function registrarPedido(
     console.error("[impressao] Falha ao conferir os arquivos enviados:", err);
     return { error: "Não foi possível conferir os arquivos enviados. Tente de novo em instantes." };
   }
+
+  const resolvida = kit ? { campos: { cepEntrega: null, freteCentavos: null, freteServico: null } } : await resolverEntrega(dados, entrega);
+  if ("error" in resolvida) return { error: resolvida.error };
 
   const token = crypto.randomBytes(32).toString("hex");
   const nomeSeguro = (nome: string, padrao: string) => (String(nome ?? "").trim() || padrao).slice(0, 200);
@@ -113,6 +142,7 @@ async function registrarPedido(
       orelhas: dados.orelhas,
       acabamentos: [],
       observacoes: dados.observacoes || null,
+      ...resolvida.campos,
       capaPath,
       capaNome: nomeSeguro(arquivos.capaNome, "capa.pdf"),
       capaBytes,
@@ -159,7 +189,7 @@ async function registrarPedido(
   return { numero: numeroTexto };
 }
 
-export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpressao, arquivos: Arquivos): Promise<{ error?: string; numero?: string }> {
+export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpressao, arquivos: Arquivos, entrega?: EntregaPedido): Promise<{ error?: string; numero?: string }> {
   const author = await requireAuthor();
   if (author.status !== "ativo") return { error: "Sua conta precisa estar ativa para pedir impressão." };
 
@@ -172,7 +202,7 @@ export async function enviarPedidoImpressao(especificacoes: EspecificacoesImpres
 
   if (!/^[a-f0-9]{32}$/.test(arquivos.pasta)) return { error: "Envio inválido. Escolha os arquivos novamente." };
 
-  const r = await registrarPedido({ authorId: author.id, nome: author.nome, email: author.email, telefone: null }, author.id, dados, arquivos);
+  const r = await registrarPedido({ authorId: author.id, nome: author.nome, email: author.email, telefone: null }, author.id, dados, arquivos, undefined, entrega);
   if (r.numero) revalidatePath("/painel");
   return r;
 }
@@ -208,7 +238,8 @@ export async function iniciarEnvioImpressaoPublico(turnstileToken: string | null
 export async function enviarPedidoImpressaoPublico(
   especificacoes: EspecificacoesImpressao,
   contato: ContatoPublico,
-  arquivos: { sessao: SessaoEnvioPublico; capaNome: string; mioloNome: string }
+  arquivos: { sessao: SessaoEnvioPublico; capaNome: string; mioloNome: string },
+  entrega?: EntregaPedido
 ): Promise<{ error?: string; numero?: string }> {
   if (!sessaoEnvioPublicoValida(arquivos.sessao)) return { error: "O envio expirou. Recarregue a página e envie os arquivos de novo." };
 
@@ -229,8 +260,22 @@ export async function enviarPedidoImpressaoPublico(
     { authorId: null, nome: String(contato.nome).trim(), email, telefone: String(contato.telefone).trim() },
     PASTA_PUBLICA,
     dados,
-    { pasta: arquivos.sessao.pasta, capaNome: arquivos.capaNome, mioloNome: arquivos.mioloNome }
+    { pasta: arquivos.sessao.pasta, capaNome: arquivos.capaNome, mioloNome: arquivos.mioloNome },
+    undefined,
+    entrega
   );
+}
+
+/**
+ * Calcula o frete do pedido (Melhor Envio) para o CEP informado. Serve ao painel e à página pública /imprimir.
+ * Só aparece o que falta: se o token ou o CEP da gráfica não estiverem configurados, devolve "indisponível" e o pedido
+ * segue com "frete a confirmar".
+ */
+export async function cotarFreteImpressao(especificacoes: EspecificacoesImpressao, cep: string): Promise<ResultadoCotacao> {
+  const permitido = await checkRateLimit(`impressao-frete-ip:${await getClientIp()}`, 20, 10);
+  if (!permitido) return { ok: false, motivo: "falha", mensagem: "Muitos cálculos em pouco tempo. Aguarde alguns minutos." };
+  const dados = limparEspecificacoes(especificacoes);
+  return cotarFretePedido(dados, cep, valorDoPedido(dados));
 }
 
 

@@ -1,6 +1,7 @@
 import "server-only";
 import crypto from "node:crypto";
 import { isbnLegivel } from "@/lib/impressao";
+import { linhasDeEntrega } from "@/lib/pacoteImpressao";
 
 // Peças comuns do pedido de impressão usadas ao criar o pedido (e-mail à equipe) e no admin
 // ("gerar link para a gráfica" e "reenviar e-mail com os links").
@@ -19,6 +20,9 @@ type DadosDoPedido = {
   capaCor: string;
   laminacao: string;
   orelhas: boolean;
+  cepEntrega?: string | null;
+  freteCentavos?: number | null;
+  freteServico?: string | null;
 };
 
 /** Linhas "rótulo → valor" das especificações, na ordem dos e-mails. */
@@ -37,6 +41,7 @@ export function linhasDoPedido(pedido: DadosDoPedido, kit?: { nome: string; nume
     ["Capa: impressão", pedido.capaCor],
     ["Capa: laminação", pedido.laminacao],
     ["Capa: orelhas", pedido.orelhas ? "Sim" : "Não"],
+    ...linhasDeEntrega(pedido),
   ];
 }
 

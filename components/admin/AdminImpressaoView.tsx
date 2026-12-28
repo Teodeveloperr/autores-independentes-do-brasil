@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { atualizarStatusPedidoImpressao, gerarLinkGraficaPedidoImpressao, reenviarEmailPedidoImpressao } from "@/app/admin/actions";
 import { STATUS_IMPRESSAO, isbnLegivel, numeroDoPedidoImpressao, tamanhoLegivel } from "@/lib/impressao";
 import { KITS, kitPorId, rotuloStatusKit, valorKit, valorParceiroKitCentavos } from "@/lib/kits";
+import { linhasDeEntrega } from "@/lib/pacoteImpressao";
 import type { PedidoImpressaoAdminRow, PedidoKitAdminRow } from "./types";
 
 const card: React.CSSProperties = { background: "white", borderRadius: "10px", padding: "20px" };
@@ -110,6 +111,7 @@ function PedidoImpressaoCard({ p, somenteLeitura = false }: { p: PedidoImpressao
     ["Miolo", `${p.mioloCor}, ${p.mioloPapel}`],
     ["Encadernação", p.encadernacao],
     ["Capa", `${p.capaPapel}, ${p.capaCor}, laminação ${p.laminacao.toLowerCase()}${p.orelhas ? ", com orelhas" : ""}`],
+    ...linhasDeEntrega(p),
   ];
 
   return (

@@ -845,6 +845,12 @@ model PedidoImpressao {
   acabamentos  String[]
   observacoes  String?
 
+  // Entrega (opcional, só pedidos de impressão avulsos): CEP informado pelo cliente e o frete cotado no Melhor Envio (estimativa).
+  cepEntrega    String?
+  freteCentavos Int?
+  // Opção escolhida, em texto: transportadora, serviço, prazo e número de caixas.
+  freteServico  String?
+
   capaPath   String
   capaNome   String
   capaBytes  Int
