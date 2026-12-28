@@ -111,6 +111,7 @@ model Author {
   mercadoPagoToken     AuthorMercadoPagoToken?
   passkeys             AuthorPasskey[]
   reservaBienal        ReservaBienalPremiumPlus?
+  reservasBienalNacional ReservaBienalNacional[]
   pedidosImpressao     PedidoImpressao[]
   pedidosKit           PedidoKit[]
   assinaturaPagamentos SubscriptionPayment[]
@@ -736,6 +737,22 @@ model ReservaBienalPremiumPlus {
   updatedAt  DateTime @updatedAt
 
   @@index([dia, horaInicio])
+}
+
+// Horários que o autor do plano Autor Premium Nacional escolhe nas bienais (1 bienal com 4h, ou 2 bienais com 2h cada).
+// Uma linha por bloco escolhido: "bienal" é rio, sergipe, pernambuco ou ceara; horaInicio segue a agenda de cada bienal
+// (0 = dia inteiro, usado no Ceará). Entra na contagem de vagas de cada bienal junto com os contratos.
+model ReservaBienalNacional {
+  id         String   @id @default(cuid())
+  authorId   String
+  author     Author   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  bienal     String
+  dia        DateTime @db.Date
+  horaInicio Int
+  createdAt  DateTime @default(now())
+
+  @@unique([authorId, bienal, dia, horaInicio])
+  @@index([bienal, dia, horaInicio])
 }
 
 // Configuração única dos contratos (linha "unico"): assinatura da contratada, guardada só no

@@ -1,6 +1,16 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
 import type { HorarioEscolhido } from "@/lib/contrato/config";
+import type { BienalNacionalId, SlotNacional } from "@/lib/bienalNacional";
+
+/** Participação em bienais do autor Premium Nacional (só carregada para esse plano). */
+export type DadosBienalNacionalPainel = {
+  reservas: SlotNacional[];
+  // Vagas já ocupadas por horário em cada bienal, sem contar as do próprio autor.
+  ocupacao: Record<BienalNacionalId, Record<string, number>>;
+  // Até quando o plano vale (AAAA-MM-DD), ou null.
+  validoAte: string | null;
+};
 
 /** Dados da agenda da Bienal para o painel do autor Premium+ (só carregados para esse plano). */
 export type DadosBienalPainel = {

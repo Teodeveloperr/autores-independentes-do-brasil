@@ -6,8 +6,9 @@ import Link from "next/link";
 import { logout } from "@/app/painel/actions";
 import { firstName, initials } from "@/lib/format";
 import { perfilHref } from "@/lib/slug";
-import type { AuthorWithRelations, DadosBienalPainel, PainelView, PedidoImpressaoResumo } from "./types";
+import type { AuthorWithRelations, DadosBienalPainel, DadosBienalNacionalPainel, PainelView, PedidoImpressaoResumo } from "./types";
 import BienalView from "./BienalView";
+import BienalNacionalView from "./BienalNacionalView";
 import ImprimirView from "./ImprimirView";
 import DashboardView from "./DashboardView";
 import PerfilView from "./PerfilView";
@@ -46,6 +47,7 @@ export default function PainelApp({
   previaUrl,
   maxVisualizacoesGlobal,
   bienal,
+  bienalNacional,
   pedidosImpressao,
   kitsPendentes,
   abaInicial,
@@ -53,6 +55,7 @@ export default function PainelApp({
   kitsPendentes: Array<{ token: string; nome: string; numero: number }>;
   abaInicial?: PainelView;
   bienal: DadosBienalPainel | null;
+  bienalNacional: DadosBienalNacionalPainel | null;
   pedidosImpressao: PedidoImpressaoResumo[];
   author: AuthorWithRelations;
   temSenha: boolean;
@@ -91,6 +94,14 @@ export default function PainelApp({
           <button onClick={() => setView("bienal")} style={sidebarBtn(view === "bienal")}>
             🎟️ Bienal Rio 2027
             {!bienal.reserva && (
+              <span style={{ background: "#FFDF00", color: "#002776", padding: "2px 8px", borderRadius: "12px", fontSize: "11px", fontWeight: 700, marginLeft: "auto" }}>escolher</span>
+            )}
+          </button>
+        )}
+        {bienalNacional && (
+          <button onClick={() => setView("bienal")} style={sidebarBtn(view === "bienal")}>
+            🎟️ Minhas bienais
+            {bienalNacional.reservas.length === 0 && (
               <span style={{ background: "#FFDF00", color: "#002776", padding: "2px 8px", borderRadius: "12px", fontSize: "11px", fontWeight: 700, marginLeft: "auto" }}>escolher</span>
             )}
           </button>
@@ -178,7 +189,7 @@ export default function PainelApp({
           {view === "imprimir" && <ImprimirView authorId={author.id} pedidos={pedidosImpressao} kitsPendentes={kitsPendentes}nomeInicial={author.nome ?? ""} emailInicial={author.email ?? ""} />}
           {view === "pedidos" && <PedidosView author={author} />}
           {view === "eventos" && <EventosView author={author} />}
-          {view === "bienal" && <BienalView plano={author.plano} bienal={bienal} />}
+          {view === "bienal" && (bienalNacional ? <BienalNacionalView dados={bienalNacional} /> : <BienalView plano={author.plano} bienal={bienal} />)}
           {view === "galeria" && <GaleriaView author={author} />}
           {view === "mensagens" && <MensagensView author={author} />}
           {view === "chat" && <ChatComunidadeView authorId={author.id} />}

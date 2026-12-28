@@ -303,6 +303,40 @@ export async function sendNovaCobrancaAssinaturaEmail(
   });
 }
 
+// Aviso, 2 meses antes da próxima cobrança, para quem assina o Autor Premium (plano antigo, descontinuado).
+export async function sendPremiumDescontinuadoEmail(to: string, data: { dataRenovacao: string; assinarUrl: string }) {
+  await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: "O plano Autor Premium foi descontinuado — conheça o Premium Nacional",
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
+        <h1 style="color: #002776; font-size: 22px;">O plano Autor Premium foi descontinuado</h1>
+        <p style="font-size: 15px; line-height: 1.6;">
+          Sua assinatura continua valendo normalmente, e a próxima cobrança está prevista para <b>${data.dataRenovacao}</b>.
+        </p>
+        <p style="font-size: 15px; line-height: 1.6;">
+          Você pode ativar o novo <b>Autor Premium Nacional</b>, que mantém as mesmas funcionalidades do plano que você já usa
+          e agora inclui o direito de <b>participar de até duas bienais</b>: 2 horas em cada uma, ou 4 horas em uma só.
+          É um pagamento único de R$ 129,90, válido por 12 meses, em até 6x no cartão ou no Pix à vista.
+        </p>
+        <p style="margin-top: 32px;">
+          <a href="${data.assinarUrl}"
+             style="background:#009B3A;color:white;padding:12px 24px;border-radius:4px;text-decoration:none;font-weight:bold;">
+            Conhecer o Premium Nacional
+          </a>
+        </p>
+        <p style="font-size: 13px; color: #666; margin-top: 32px;">
+          Ao ativar o novo plano, a cobrança recorrente do Autor Premium é cancelada para você não pagar duas vezes.
+        </p>
+        <p style="font-size: 13px; color: #666; margin-top: 16px;">
+          Coletivo de escritores valorizando histórias, conectando pessoas.
+        </p>
+      </div>
+    `,
+  });
+}
+
 export async function sendPlanoParceladoVencendoEmail(
   to: string,
   data: { planoNome: string; dataVencimento: string; renovarUrl: string }

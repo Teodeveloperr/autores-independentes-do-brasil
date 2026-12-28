@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
 import {
   CAPACIDADE_PERIODO,
   DIAS_BIENAL,
@@ -15,16 +16,16 @@ import {
 // Postgres: duas pessoas escolhendo o mesmo período ao mesmo tempo são atendidas uma de cada vez,
 // e a segunda recebe o aviso de horário lotado.
 
-const LOCK_AGENDA = 7305101;
+export const LOCK_AGENDA = 7305101;
 
-type Cliente = Pick<typeof prisma, "contratoSergipeReserva">;
+type Cliente = Pick<typeof prisma, "contratoSergipeReserva" | "reservaBienalNacional">;
 
 function diaIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
 /** Quantas reservas válidas existem em cada período (confirmadas, ou ainda dentro do prazo). */
-export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; cliente?: Cliente } = {}): Promise<Record<string, number>> {
+export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; ignorarAutorId?: string; cliente?: Cliente } = {}): Promise<Record<string, number>> {
   const db = opcoes.cliente ?? prisma;
   const reservas = await db.contratoSergipeReserva.findMany({
     where: {
@@ -33,8 +34,17 @@ export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; cli
     },
     select: { dia: true, horaInicio: true },
   });
+  // Autores do plano Premium Nacional que escolheram horário nesta bienal também ocupam vaga.
+  const doNacional = await db.reservaBienalNacional.findMany({
+    where: {
+      bienal: "sergipe",
+      author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+      ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
+    },
+    select: { dia: true, horaInicio: true },
+  });
   const ocupacao: Record<string, number> = {};
-  for (const r of reservas) {
+  for (const r of [...reservas, ...doNacional]) {
     const chave = chaveHorario({ dia: diaIso(r.dia), horaInicio: r.horaInicio });
     ocupacao[chave] = (ocupacao[chave] ?? 0) + 1;
   }

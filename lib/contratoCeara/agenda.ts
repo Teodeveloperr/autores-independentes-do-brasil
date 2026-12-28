@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
 import { CAPACIDADE_DIA, DIAS_BIENAL, HORA_DIA_INTEIRO, PACOTES, chaveHorario, type HorarioEscolhido, type PacoteContrato } from "./config";
 
 // Agenda da Bienal do Ceará. Não há blocos de horário: o Standard escolhe 3 dias de presença e o Single, 1 dia; o Premium
@@ -7,16 +8,16 @@ import { CAPACIDADE_DIA, DIAS_BIENAL, HORA_DIA_INTEIRO, PACOTES, chaveHorario, t
 // passa por uma transação com trava (advisory lock) do Postgres: quem tenta ocupar a última vaga ao mesmo tempo é
 // atendido um de cada vez, e o último recebe o aviso de dia lotado.
 
-const LOCK_AGENDA = 7305301;
+export const LOCK_AGENDA = 7305301;
 
 function diaIso(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-type Cliente = Pick<typeof prisma, "contratoCearaReserva">;
+type Cliente = Pick<typeof prisma, "contratoCearaReserva" | "reservaBienalNacional">;
 
 /** Quantas reservas válidas (confirmadas, ou ainda dentro do prazo) existem em cada dia de presença. */
-export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; cliente?: Cliente } = {}): Promise<Record<string, number>> {
+export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; ignorarAutorId?: string; cliente?: Cliente } = {}): Promise<Record<string, number>> {
   const db = opcoes.cliente ?? prisma;
   const reservas = await db.contratoCearaReserva.findMany({
     where: {
@@ -25,8 +26,17 @@ export async function carregarOcupacao(opcoes: { ignorarContratoId?: string; cli
     },
     select: { dia: true, horaInicio: true },
   });
+  // Autores do plano Premium Nacional que escolheram horário nesta bienal também ocupam vaga.
+  const doNacional = await db.reservaBienalNacional.findMany({
+    where: {
+      bienal: "ceara",
+      author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+      ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
+    },
+    select: { dia: true, horaInicio: true },
+  });
   const ocupacao: Record<string, number> = {};
-  for (const r of reservas) {
+  for (const r of [...reservas, ...doNacional]) {
     const chave = chaveHorario({ dia: diaIso(r.dia), horaInicio: r.horaInicio });
     ocupacao[chave] = (ocupacao[chave] ?? 0) + 1;
   }

@@ -11,13 +11,16 @@ import { cancelarInscricoesPremioNacionalAbandonadas, repassarInscricoesPremioNa
 import { cancelarPedidosImpressaoAbandonados, limparPedidosImpressaoNaoPagos, repassarPedidosImpressaoDisponiveis } from "@/lib/impressaoPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
-import { sendPlanoParceladoVencendoEmail } from "@/lib/email";
+import { sendPlanoParceladoVencendoEmail, sendPremiumDescontinuadoEmail } from "@/lib/email";
+import { CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
 
 const DIAS_LEMBRETE = 3;
 const DIAS_LIBERACAO = 7;
 const DIAS_CADASTRO_PENDENTE = 3;
 const DIAS_PEDIDO_ABANDONADO = 3;
 const DIAS_LEMBRETE_PARCELADO = 15;
+// O Autor Premium antigo foi descontinuado: quem paga semestral ou anual é avisado 2 meses antes da próxima cobrança.
+const DIAS_AVISO_PREMIUM_DESCONTINUADO = 60;
 // Oportunidade (edital etc.) é apagada 48h depois de encerrado o último dia de inscrição.
 // O prazo é guardado como meia-noite UTC do dia escolhido; o dia termina às 24h de Brasília
 // (+24h +3h de fuso depois dessa meia-noite UTC), e aí soma as 48h.
@@ -218,12 +221,51 @@ export async function GET(request: Request) {
     });
   }
 
+  // Autor Premium (plano antigo) com cobrança recorrente semestral ou anual: 2 meses antes da próxima cobrança, um e-mail
+  // avisa que o plano foi descontinuado e convida a ativar o Premium Nacional. A próxima cobrança é calculada a partir do
+  // último pagamento registrado. O envio fica marcado em planoParceladoLembreteEnviadoEm (campo sem uso para quem é
+  // recorrente) e só se repete num ciclo novo, depois de um pagamento mais recente que o aviso.
+  const premiumRecorrentes = await prisma.author.findMany({
+    where: {
+      plano: "Autor Premium",
+      status: "ativo",
+      asaasParceladoInstallmentId: null,
+      planoCiclo: { in: ["semestral", "anual"] },
+      OR: [{ mpSubscriptionStatus: "authorized" }, { asaasSubscriptionStatus: "active" }, { asaasPixAutoStatus: "active" }],
+    },
+    select: { id: true, email: true, planoCiclo: true, planoParceladoLembreteEnviadoEm: true },
+  });
+  let avisosPremiumDescontinuado = 0;
+  for (const author of premiumRecorrentes) {
+    const ultimo = await prisma.subscriptionPayment.findFirst({ where: { authorId: author.id }, orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+    const meses = CICLO_MESES[author.planoCiclo as CicloAssinatura];
+    if (!ultimo || !meses) continue;
+    const proximaCobranca = new Date(ultimo.createdAt);
+    proximaCobranca.setMonth(proximaCobranca.getMonth() + meses);
+    const dentroDoAviso = proximaCobranca.getTime() > Date.now() && proximaCobranca.getTime() - Date.now() <= DIAS_AVISO_PREMIUM_DESCONTINUADO * 24 * 60 * 60 * 1000;
+    const jaAvisouNesseCiclo = author.planoParceladoLembreteEnviadoEm !== null && author.planoParceladoLembreteEnviadoEm > ultimo.createdAt;
+    if (!dentroDoAviso || jaAvisouNesseCiclo) continue;
+    await sendPremiumDescontinuadoEmail(author.email, { dataRenovacao: proximaCobranca.toLocaleDateString("pt-BR"), assinarUrl: `${siteUrl}/assinatura` })
+      .then(async () => {
+        await prisma.author.update({ where: { id: author.id }, data: { planoParceladoLembreteEnviadoEm: new Date() } });
+        avisosPremiumDescontinuado++;
+      })
+      .catch((err) => console.error(`[cron] Falha ao enviar aviso de Premium descontinuado para ${author.email}:`, err));
+  }
+
   // Quem deixou o Premium+ perde o horário da Bienal (a agenda já ignorava; aqui a linha é apagada).
   const reservasBienalLiberadas = await prisma.reservaBienalPremiumPlus.deleteMany({
     where: { author: { OR: [{ plano: { not: "Autor Premium+" } }, { status: { not: "ativo" } }] } },
   });
 
+  // Quem deixou o Premium Nacional (venceu e não renovou, ou foi bloqueado) perde as vagas nas bienais.
+  const reservasNacionalLiberadas = await prisma.reservaBienalNacional.deleteMany({
+    where: { author: { OR: [{ plano: { not: "Autor Premium Nacional" } }, { status: { not: "ativo" } }] } },
+  });
+
   return NextResponse.json({
+    reservasNacionalLiberadas: reservasNacionalLiberadas.count,
+    avisosPremiumDescontinuado,
     reservasBienalLiberadas: reservasBienalLiberadas.count,
     lembretes: semConfirmacaoEnviada.length,
     processados: pendentes.length,

@@ -4,10 +4,13 @@ import { prisma } from "@/lib/db";
 import { garantirSlug } from "@/lib/autorSlug";
 import { carregarDadosPrevia, urlPrevia } from "@/lib/previaAutor";
 import PainelApp from "@/components/painel/PainelApp";
-import type { DadosBienalPainel } from "@/components/painel/types";
+import type { DadosBienalPainel, DadosBienalNacionalPainel } from "@/components/painel/types";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { carregarOcupacao, horariosDasReservas } from "@/lib/contrato/agenda";
 import { kitPorId } from "@/lib/kits";
+import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
+import { carregarOcupacaoNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
+import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
 
 export const dynamic = "force-dynamic";
 
@@ -73,10 +76,18 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
     };
   }
 
+  // Premium Nacional: escolhe 1 bienal (4h) ou 2 bienais (2h em cada).
+  let bienalNacional: DadosBienalNacionalPainel | null = null;
+  if (author.plano === PLANO_PREMIUM_NACIONAL) {
+    const [ocupacao, reservas] = await Promise.all([carregarOcupacaoNacional(author.id), reservasNacionalDoAutor(author.id)]);
+    bienalNacional = { ocupacao, reservas, validoAte: validadePlanoNacional(author) };
+  }
+
   return (
     <PainelApp
       abaInicial={aba === "imprimir" ? "imprimir" : undefined}
       bienal={bienal}
+      bienalNacional={bienalNacional}
       pedidosImpressao={pedidosImpressao.map((p) => ({
         id: p.id,
         numero: p.numero,

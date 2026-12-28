@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { PLANO_PREMIUM_NACIONAL } from "@/lib/plans";
 import {
   DIAS_BIENAL,
   ESPACOS,
@@ -16,9 +17,9 @@ import {
 // lock) do Postgres: duas pessoas escolhendo o último lugar do mesmo horário ao mesmo tempo
 // são atendidas uma de cada vez, e a segunda recebe o aviso de horário lotado.
 
-const LOCK_AGENDA = 7305001;
+export const LOCK_AGENDA = 7305001;
 
-type Cliente = Pick<typeof prisma, "contratoReserva" | "reservaBienalPremiumPlus" | "$queryRawUnsafe">;
+type Cliente = Pick<typeof prisma, "contratoReserva" | "reservaBienalPremiumPlus" | "reservaBienalNacional" | "$queryRawUnsafe">;
 
 function diaIso(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -32,7 +33,7 @@ export async function carregarOcupacao(
   opcoes: { ignorarContratoId?: string; ignorarAutorId?: string; cliente?: Cliente } = {}
 ): Promise<Record<string, number>> {
   const db = opcoes.cliente ?? prisma;
-  const [reservas, doPlano] = await Promise.all([
+  const [reservas, doPlano, doNacional] = await Promise.all([
     db.contratoReserva.findMany({
       where: {
         OR: [{ status: "confirmado" }, { status: "reservado", expiraEm: { gt: new Date() } }],
@@ -47,13 +48,21 @@ export async function carregarOcupacao(
       },
       select: { dia: true, horaInicio: true },
     }),
+    db.reservaBienalNacional.findMany({
+      where: {
+        bienal: "rio",
+        author: { plano: PLANO_PREMIUM_NACIONAL, status: "ativo" },
+        ...(opcoes.ignorarAutorId ? { authorId: { not: opcoes.ignorarAutorId } } : {}),
+      },
+      select: { dia: true, horaInicio: true },
+    }),
   ]);
   const ocupacao: Record<string, number> = {};
   for (const r of reservas) {
     const chave = chaveHorario({ tipo: r.tipo as TipoEspaco, dia: diaIso(r.dia), horaInicio: r.horaInicio });
     ocupacao[chave] = (ocupacao[chave] ?? 0) + 1;
   }
-  for (const r of doPlano) {
+  for (const r of [...doPlano, ...doNacional]) {
     const chave = chaveHorario({ tipo: "balcao", dia: diaIso(r.dia), horaInicio: r.horaInicio });
     ocupacao[chave] = (ocupacao[chave] ?? 0) + 1;
   }
