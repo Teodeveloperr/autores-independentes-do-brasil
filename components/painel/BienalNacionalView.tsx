@@ -118,7 +118,17 @@ export default function BienalNacionalView({ dados }: { dados: DadosBienalNacion
 
   const gravadas = ordenarSlots(dados.reservas);
   const mudou = ordenarSlots(escolha).map(chaveSlot).join(",") !== gravadas.map(chaveSlot).join(",");
-  const erroRegra = escolha.length === 0 ? "Escolha a bienal e o horário." : validarEscolhaNacional(escolha, { validoAte: dados.validoAte, existentes: dados.reservas });
+  // Bienal marcada que ainda não tem todos os horários: avisa qual falta, antes da conferência geral.
+  const faltando = escolhidas.find((b) => {
+    if (dados.reservas.some((r) => r.bienal === b) && !bienalAbertaParaTroca(b)) return false;
+    return escolha.filter((s) => s.bienal === b).length < blocosExigidos(b, escolhidas.length);
+  });
+  const erroRegra =
+    escolha.length === 0 && escolhidas.length === 0
+      ? "Escolha a bienal e o horário."
+      : faltando
+        ? `Falta escolher o horário da ${CONFIG_BIENAL[faltando].nome}.`
+        : validarEscolhaNacional(escolha, { validoAte: dados.validoAte, existentes: dados.reservas });
 
   function limparAvisos() {
     setErro("");
