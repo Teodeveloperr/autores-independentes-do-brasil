@@ -7,7 +7,7 @@ import PublicFooter from "@/components/PublicFooter";
 import LivrosGrid from "@/components/LivrosGrid";
 import { prisma } from "@/lib/db";
 import { brl } from "@/lib/format";
-import { podeVenderLivros } from "@/lib/plans";
+import { podeVenderLivros, ehAutorDeEditora } from "@/lib/plans";
 import { LIVRO_VENDAVEL_WHERE } from "@/lib/ebook";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +32,7 @@ export default async function LojaAutorPage({ params }: { params: Promise<{ id: 
   if (!author || author.status !== "ativo") notFound();
 
   const podeVender = podeVenderLivros(author.plano);
+  const deEditora = ehAutorDeEditora(author.plano);
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -79,7 +80,7 @@ export default async function LojaAutorPage({ params }: { params: Promise<{ id: 
             </Link>
           </div>
 
-          {!podeVender ? (
+          {!podeVender && !deEditora ? (
             <p style={{ fontSize: "14px", color: "#666" }}>Este(a) autor(a) ainda não colocou livros à venda.</p>
           ) : (
             <LivrosGrid
@@ -99,6 +100,7 @@ export default async function LojaAutorPage({ params }: { params: Promise<{ id: 
                 autorNome: author.nome,
               }))}
               podeVender={podeVender}
+              semPreco={deEditora}
             />
           )}
         </div>

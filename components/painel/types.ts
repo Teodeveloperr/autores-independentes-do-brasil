@@ -34,6 +34,7 @@ export type AutorDaEditoraPainel = {
   href: string;
   fotos: Array<{ id: string; titulo: string; url: string }>;
   eventos: Array<{ id: string; nome: string; diaInicio: number; mes: string; ano: number; local: string }>;
+  livros: Array<{ id: string; titulo: string; genero: string; capaUrl: string | null }>;
 };
 
 /** Painel da editora (plano Editora Parceira): os autores que ela cadastrou e os limites. */

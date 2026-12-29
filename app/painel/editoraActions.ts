@@ -10,8 +10,10 @@ import {
   BIO_MAX_AUTOR_EDITORA,
   FOTOS_MAX_AUTOR_EDITORA,
   EVENTOS_MAX_AUTOR_EDITORA,
+  LIVROS_MAX_AUTOR_EDITORA,
   limiteAutoresEditora,
 } from "@/lib/plans";
+import { GENEROS } from "@/lib/genres";
 import { MESES_EVENTO } from "@/lib/painelOptions";
 import { textoSchema, intSchema, primeiroErroZod } from "@/lib/validation";
 import { validarImagemEnviada } from "@/lib/uploadValidation";
@@ -149,6 +151,71 @@ export async function removerFotoAutorEditora(autorId: string, fotoId: string): 
 
   await prisma.authorPhoto.deleteMany({ where: { id: fotoId, authorId: autor.id } });
   atualizarTelas(autor.slug);
+  return {};
+}
+
+const livroSchema = z.object({
+  titulo: textoSchema(200),
+  genero: z.enum(GENEROS as [string, ...string[]]),
+  descricao: textoSchema(3000, false),
+});
+
+function inteiroPositivoOuNull(valor: FormDataEntryValue | null): number | null {
+  const n = Number(valor);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+/** Cadastra um livro de divulgação: sem preço e sem estoque, nunca vai para o carrinho (o autor da editora não vende). */
+export async function adicionarLivroAutorEditora(autorId: string, formData: FormData): Promise<Resultado> {
+  const editora = await editoraLogada();
+  if (!editora) return { error: MSG_SEM_PLANO };
+  const autor = await autorDaEditora(editora.id, autorId);
+  if (!autor) return { error: "Autor não encontrado." };
+
+  const parsed = livroSchema.safeParse({
+    titulo: formData.get("titulo") ?? "",
+    genero: formData.get("genero") ?? "",
+    descricao: formData.get("descricao") ?? "",
+  });
+  if (!parsed.success) return { error: primeiroErroZod(parsed.error) };
+
+  const capaUrl = ((formData.get("capaUrl") as string) || "").trim();
+  if (capaUrl) {
+    const imagem = await validarImagemEnviada(capaUrl);
+    if (!imagem.ok) return { error: imagem.erro };
+  }
+
+  const total = await prisma.book.count({ where: { authorId: autor.id } });
+  if (total >= LIVROS_MAX_AUTOR_EDITORA) return { error: `Cada autor aceita até ${LIVROS_MAX_AUTOR_EDITORA} livros.` };
+
+  await prisma.book.create({
+    data: {
+      authorId: autor.id,
+      titulo: parsed.data.titulo,
+      genero: parsed.data.genero,
+      descricao: parsed.data.descricao || null,
+      precoCentavos: 0,
+      estoque: 0,
+      formato: "fisico",
+      capaUrl: capaUrl || null,
+      capaLargura: capaUrl ? inteiroPositivoOuNull(formData.get("capaLargura")) : null,
+      capaAltura: capaUrl ? inteiroPositivoOuNull(formData.get("capaAltura")) : null,
+    },
+  });
+  atualizarTelas(autor.slug);
+  revalidatePath("/livros");
+  return {};
+}
+
+export async function removerLivroAutorEditora(autorId: string, livroId: string): Promise<Resultado> {
+  const editora = await editoraLogada();
+  if (!editora) return { error: MSG_SEM_PLANO };
+  const autor = await autorDaEditora(editora.id, autorId);
+  if (!autor) return { error: "Autor não encontrado." };
+
+  await prisma.book.deleteMany({ where: { id: livroId, authorId: autor.id } });
+  atualizarTelas(autor.slug);
+  revalidatePath("/livros");
   return {};
 }
 

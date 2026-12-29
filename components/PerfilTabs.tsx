@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Lightbox from "./Lightbox";
 import AvaliacaoForm from "./AvaliacaoForm";
-import { podeUsarRecursosExtras } from "@/lib/plans";
+import { podeUsarRecursosExtras, ehAutorDeEditora } from "@/lib/plans";
 import { formatEventoDia, capaAspectRatio } from "@/lib/format";
 
 type Tab = "livros" | "galeria" | "eventos" | "avaliacoes";
@@ -89,11 +89,11 @@ export default function PerfilTabs({
               href={`/loja/${authorId}`}
               style={{ display: "inline-block", alignSelf: "flex-start", background: "#009B3A", color: "white", padding: "12px 24px", fontWeight: 700, borderRadius: "6px", fontSize: "14px", textDecoration: "none" }}
             >
-              Ver loja completa ({books.length} {books.length === 1 ? "livro" : "livros"}) →
+              {ehAutorDeEditora(autorPlano) ? "Ver todos os livros" : "Ver loja completa"} ({books.length} {books.length === 1 ? "livro" : "livros"}) →
             </Link>
           </div>
         ) : (
-          <p style={{ fontSize: "14px", color: "#666" }}>Este(a) autor(a) ainda não colocou livros à venda.</p>
+          <p style={{ fontSize: "14px", color: "#666" }}>{ehAutorDeEditora(autorPlano) ? "Este(a) autor(a) ainda não cadastrou livros." : "Este(a) autor(a) ainda não colocou livros à venda."}</p>
         ))}
 
       {tab === "galeria" &&

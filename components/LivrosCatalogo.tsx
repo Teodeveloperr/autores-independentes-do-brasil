@@ -3,7 +3,7 @@
 import { useState } from "react";
 import AddToCartButton from "@/components/AddToCartButton";
 import PrecoComDesconto from "@/components/PrecoComDesconto";
-import { podeVenderLivros } from "@/lib/plans";
+import { podeVenderLivros, ehAutorDeEditora } from "@/lib/plans";
 import { precoComDescontoCentavos } from "@/lib/desconto";
 import { GENEROS } from "@/lib/genres";
 import { capaAspectRatio } from "@/lib/format";
@@ -191,7 +191,11 @@ export default function LivrosCatalogo({ books, generoInicial = "" }: { books: L
                 <div style={{ fontWeight: 600, marginBottom: "4px" }}>{b.titulo}</div>
                 <div style={{ fontSize: "13px", color: "#666", marginBottom: "8px" }}>{b.author.nome}{b.formato === "ebook" ? " · E-book" : ""}</div>
                 <div style={{ marginBottom: "12px" }}>
-                  <PrecoComDesconto precoCentavos={b.precoCentavos} descontoPercentual={b.descontoPercentual} />
+                  {ehAutorDeEditora(b.author.plano) ? (
+                    <span style={{ fontSize: "12px", color: "#666" }}>Livro em divulgação</span>
+                  ) : (
+                    <PrecoComDesconto precoCentavos={b.precoCentavos} descontoPercentual={b.descontoPercentual} />
+                  )}
                 </div>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <button
@@ -215,7 +219,7 @@ export default function LivrosCatalogo({ books, generoInicial = "" }: { books: L
                     />
                   ) : (
                     <div style={{ flex: 1, background: "#F0F0F0", color: "#999", padding: "8px", fontSize: "13px", fontWeight: 600, borderRadius: "4px" }}>
-                      Venda indisponível
+                      {ehAutorDeEditora(b.author.plano) ? "Não está à venda" : "Venda indisponível"}
                     </div>
                   )}
                 </div>

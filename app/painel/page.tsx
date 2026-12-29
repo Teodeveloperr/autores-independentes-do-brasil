@@ -101,11 +101,12 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         fotoUrl: true,
         fotos: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, url: true } },
         eventos: { orderBy: { createdAt: "desc" }, select: { id: true, nome: true, diaInicio: true, mes: true, ano: true, local: true } },
+        books: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, genero: true, capaUrl: true } },
       },
     });
     editora = {
       limiteAutores,
-      autores: autores.map((a) => ({ id: a.id, nome: a.nome, bio: a.bio ?? "", fotoUrl: a.fotoUrl, href: perfilHref(a), fotos: a.fotos, eventos: a.eventos })),
+      autores: autores.map((a) => ({ id: a.id, nome: a.nome, bio: a.bio ?? "", fotoUrl: a.fotoUrl, href: perfilHref(a), fotos: a.fotos, eventos: a.eventos, livros: a.books })),
     };
   }
 

@@ -21,6 +21,12 @@ export const PLANO_AUTOR_EDITORA = "Autor de Editora";
 export const AUTORES_MAX_EDITORA_PARCEIRA = 10;
 export const FOTOS_MAX_AUTOR_EDITORA = 10;
 export const EVENTOS_MAX_AUTOR_EDITORA = 3;
+export const LIVROS_MAX_AUTOR_EDITORA = 10;
+
+/** Livro de autor cadastrado por editora: aparece na vitrine para divulgação, mas não é vendido pela plataforma. */
+export function ehAutorDeEditora(plano: string) {
+  return plano === PLANO_AUTOR_EDITORA;
+}
 export const BIO_MAX_AUTOR_EDITORA = 300;
 
 /** Quantos autores a editora pode cadastrar no plano dela (0 = o plano não permite). */
