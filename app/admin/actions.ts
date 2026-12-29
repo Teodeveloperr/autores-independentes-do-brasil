@@ -505,6 +505,8 @@ export async function alterarPlanoAutor(id: string, plano: string, ciclo?: strin
         plano,
         planoConcedidoAdminCiclo: ciclo,
         planoConcedidoAdminAte: planoAdminExpiraEm(ciclo as CicloConcessaoAdmin),
+        // Concessão renovada: o aviso de "perto de vencer" volta a valer para o novo prazo.
+        planoParceladoLembreteEnviadoEm: null,
       },
     });
   }

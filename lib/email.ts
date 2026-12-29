@@ -371,6 +371,66 @@ export async function sendPlanoParceladoVencendoEmail(
   });
 }
 
+const RODAPE_AVISO_PLANO = `
+        <p style="font-size: 13px; color: #666; margin-top: 16px;">
+          Coletivo de escritores valorizando histórias, conectando pessoas.
+        </p>`;
+
+// Plano concedido pela equipe (sem cobrança) perto do fim da validade: avisa uma vez, 15 dias antes.
+export async function sendPlanoConcedidoVencendoEmail(to: string, data: { planoNome: string; dataVencimento: string; assinarUrl: string }) {
+  await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: `Seu plano ${data.planoNome} está perto de vencer`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
+        <h1 style="color: #002776; font-size: 22px;">Seu plano está perto de vencer</h1>
+        <p style="font-size: 15px; line-height: 1.6;">
+          Seu plano <b>${data.planoNome}</b>, concedido pela nossa equipe, vale até <b>${data.dataVencimento}</b>.
+          Depois dessa data a conta volta para o plano Iniciante e os benefícios do plano deixam de valer.
+        </p>
+        <p style="font-size: 15px; line-height: 1.6;">
+          Para continuar com o plano, assine pelo site ou fale com a nossa equipe antes do vencimento.
+        </p>
+        <p style="margin-top: 32px;">
+          <a href="${data.assinarUrl}"
+             style="background:#009B3A;color:white;padding:12px 24px;border-radius:4px;text-decoration:none;font-weight:bold;">
+            Ver os planos
+          </a>
+        </p>${RODAPE_AVISO_PLANO}
+      </div>
+    `,
+  });
+}
+
+// Plano que venceu e voltou para o Iniciante (pagamento único ou concedido pela equipe): avisa no dia em que a conta é rebaixada.
+export async function sendPlanoVencidoEmail(to: string, data: { planoNome: string; assinarUrl: string; ehEditora: boolean }) {
+  await resend.emails.send({
+    from: EMAIL_FROM,
+    to,
+    subject: `Seu plano ${data.planoNome} venceu`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #262626;">
+        <h1 style="color: #002776; font-size: 22px;">Seu plano venceu</h1>
+        <p style="font-size: 15px; line-height: 1.6;">
+          O seu plano <b>${data.planoNome}</b> chegou ao fim e a sua conta voltou para o plano <b>Iniciante</b>.
+          Seus dados e seus livros continuam guardados, mas os benefícios do plano, como a participação nas bienais, deixam de valer.
+        </p>
+        ${data.ehEditora ? `<p style="font-size: 15px; line-height: 1.6;">Os autores cadastrados pela editora ficam fora do site até a renovação do plano, e voltam quando ele for renovado.</p>` : ""}
+        <p style="font-size: 15px; line-height: 1.6;">
+          Para voltar a usar os benefícios, é só renovar o plano.
+        </p>
+        <p style="margin-top: 32px;">
+          <a href="${data.assinarUrl}"
+             style="background:#009B3A;color:white;padding:12px 24px;border-radius:4px;text-decoration:none;font-weight:bold;">
+            Renovar meu plano
+          </a>
+        </p>${RODAPE_AVISO_PLANO}
+      </div>
+    `,
+  });
+}
+
 export async function sendContactFormEmail(data: { nome: string; email: string; assunto: string; mensagem: string }) {
   await resend.emails.send({
     from: EMAIL_FROM,

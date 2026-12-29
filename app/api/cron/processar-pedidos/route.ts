@@ -12,8 +12,8 @@ import { cancelarInscricoesPremioNacionalAbandonadas, repassarInscricoesPremioNa
 import { cancelarPedidosImpressaoAbandonados, limparPedidosImpressaoNaoPagos, repassarPedidosImpressaoDisponiveis } from "@/lib/impressaoPagamento";
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
-import { sendPlanoParceladoVencendoEmail, sendPremiumDescontinuadoEmail } from "@/lib/email";
-import { CICLO_MESES, PLANOS_COM_BIENAL_NACIONAL, type CicloAssinatura } from "@/lib/plans";
+import { sendPlanoConcedidoVencendoEmail, sendPlanoParceladoVencendoEmail, sendPlanoVencidoEmail, sendPremiumDescontinuadoEmail } from "@/lib/email";
+import { CICLO_MESES, PLANOS_COM_BIENAL_NACIONAL, ehPlanoEditora, type CicloAssinatura } from "@/lib/plans";
 
 const DIAS_LEMBRETE = 3;
 const DIAS_LIBERACAO = 7;
@@ -26,6 +26,23 @@ const DIAS_AVISO_PREMIUM_DESCONTINUADO = 60;
 // O prazo é guardado como meia-noite UTC do dia escolhido; o dia termina às 24h de Brasília
 // (+24h +3h de fuso depois dessa meia-noite UTC), e aí soma as 48h.
 const HORAS_OPORTUNIDADE_APOS_PRAZO = 24 + 3 + 48;
+
+// "Sem assinatura ativa na Asaas": o Prisma não inclui campos vazios (NULL) em { not: "active" }, então os dois casos entram aqui.
+const SEM_ASSINATURA_ATIVA = {
+  AND: [
+    { OR: [{ asaasSubscriptionStatus: null }, { asaasSubscriptionStatus: { not: "active" } }] },
+    { OR: [{ asaasPixAutoStatus: null }, { asaasPixAutoStatus: { not: "active" } }] },
+  ],
+};
+
+/** Avisa por e-mail que o plano venceu e a conta voltou para o Iniciante. Falha de envio não trava a rotina. */
+async function avisarPlanoVencido(email: string, planoNome: string) {
+  if (planoNome === "Iniciante") return;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://autoresdobrasil.com.br";
+  await sendPlanoVencidoEmail(email, { planoNome, assinarUrl: `${siteUrl}/assinatura`, ehEditora: ehPlanoEditora(planoNome) }).catch((err) =>
+    console.error(`[cron] Falha ao enviar aviso de plano vencido para ${email}:`, err)
+  );
+}
 
 export async function GET(request: Request) {
   const authHeader = request.headers.get("authorization");
@@ -157,6 +174,25 @@ export async function GET(request: Request) {
     await prisma.pendingSignup.delete({ where: { id: pendente.id } });
   }
 
+  // Plano concedido pela equipe: um aviso, uma vez, 15 dias antes do fim (o marcador é o mesmo campo do lembrete de plano
+  // parcelado, que essas contas não usam; o admin zera o marcador ao renovar a concessão).
+  const siteUrlAviso = process.env.NEXT_PUBLIC_SITE_URL || "https://autoresdobrasil.com.br";
+  const concedidosParaLembrar = await prisma.author.findMany({
+    where: {
+      planoConcedidoAdminAte: { lt: new Date(Date.now() + DIAS_LEMBRETE_PARCELADO * 24 * 60 * 60 * 1000), gt: new Date() },
+      planoParceladoLembreteEnviadoEm: null,
+      ...SEM_ASSINATURA_ATIVA,
+    },
+  });
+  for (const author of concedidosParaLembrar) {
+    await sendPlanoConcedidoVencendoEmail(author.email, {
+      planoNome: author.plano,
+      dataVencimento: author.planoConcedidoAdminAte!.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }),
+      assinarUrl: `${siteUrlAviso}/assinatura`,
+    }).catch((err) => console.error(`[cron] Falha ao enviar lembrete de plano concedido para ${author.email}:`, err));
+    await prisma.author.update({ where: { id: author.id }, data: { planoParceladoLembreteEnviadoEm: new Date() } });
+  }
+
   // Plano concedido manualmente pelo admin (sem cobrança/assinatura real por trás) vence
   // sozinho no prazo escolhido — volta pro Iniciante. Nunca mexe em quem tem assinatura
   // paga de verdade ativa (Checkout ou Pix Automático): essa é controlada pela Asaas, não
@@ -164,15 +200,15 @@ export async function GET(request: Request) {
   const planosAdminVencidos = await prisma.author.findMany({
     where: {
       planoConcedidoAdminAte: { lt: new Date() },
-      asaasSubscriptionStatus: { not: "active" },
-      asaasPixAutoStatus: { not: "active" },
+      ...SEM_ASSINATURA_ATIVA,
     },
   });
   for (const author of planosAdminVencidos) {
     await prisma.author.update({
       where: { id: author.id },
-      data: { plano: "Iniciante", planoConcedidoAdminCiclo: null, planoConcedidoAdminAte: null },
+      data: { plano: "Iniciante", planoConcedidoAdminCiclo: null, planoConcedidoAdminAte: null, planoParceladoLembreteEnviadoEm: null },
     });
+    await avisarPlanoVencido(author.email, author.plano);
   }
 
   await prisma.opportunity.deleteMany({
@@ -211,6 +247,7 @@ export async function GET(request: Request) {
     where: { asaasParceladoInstallmentId: { not: null }, planoParceladoAte: { lt: new Date() } },
   });
   for (const author of parceladosVencidos) {
+    await avisarPlanoVencido(author.email, author.plano);
     await prisma.author.update({
       where: { id: author.id },
       data: {
