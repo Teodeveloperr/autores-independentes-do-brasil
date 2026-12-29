@@ -26,6 +26,7 @@ import PortfolioView from "./PortfolioView";
 import DivulgacaoView from "./DivulgacaoView";
 import ConfiguracoesView from "./ConfiguracoesView";
 import AgradecimentoGrupoPopup from "./AgradecimentoGrupoPopup";
+import { PLANO_EDITORA_PREMIUM } from "@/lib/plans";
 
 const sidebarBtn = (active: boolean): React.CSSProperties => ({
   display: "flex",
@@ -71,7 +72,8 @@ export default function PainelApp({
   const [view, setView] = useState<PainelView>(abaInicial ?? "dash");
 
   // Editora Parceira: menu enxuto (sem livros, vendas, pedidos, galeria, agenda etc.), mantendo "Imprimir meu livro".
-  const menuEditora = editora !== null;
+  // (A Editora Premium também tem a tela de autores, mas mantém o menu completo porque vende livros.)
+  const menuEditora = editora !== null && author.plano !== PLANO_EDITORA_PREMIUM;
   const unreadCount = author.conversas.filter((c) => c.unread).length;
   const nome = author.nome || "Autor(a)";
 

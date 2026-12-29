@@ -13,7 +13,7 @@ import { cancelarPedidosImpressaoAbandonados, limparPedidosImpressaoNaoPagos, re
 import { repassarEbooksDisponiveis } from "@/lib/pedidoEbook";
 import { cancelarAutorizacaoPixAutomatico, cancelarAssinaturaAsaas, buscarCobranca, cancelarCobranca } from "@/lib/asaas";
 import { sendPlanoParceladoVencendoEmail, sendPremiumDescontinuadoEmail } from "@/lib/email";
-import { CICLO_MESES, type CicloAssinatura } from "@/lib/plans";
+import { CICLO_MESES, PLANOS_COM_BIENAL_NACIONAL, type CicloAssinatura } from "@/lib/plans";
 
 const DIAS_LEMBRETE = 3;
 const DIAS_LIBERACAO = 7;
@@ -261,7 +261,7 @@ export async function GET(request: Request) {
 
   // Quem deixou o Premium Nacional (venceu e não renovou, ou foi bloqueado) perde as vagas nas bienais.
   const reservasNacionalLiberadas = await prisma.reservaBienalNacional.deleteMany({
-    where: { author: { OR: [{ plano: { notIn: ["Autor Premium Nacional", "Autor Premium+ Nacional"] } }, { status: { not: "ativo" } }] } },
+    where: { author: { OR: [{ plano: { notIn: PLANOS_COM_BIENAL_NACIONAL } }, { status: { not: "ativo" } }] } },
   });
 
   // Autores cadastrados por uma editora saem do site quando o plano da editora vence.

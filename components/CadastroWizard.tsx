@@ -28,7 +28,7 @@ const PLANS: { id: PlanId; nome: string; desc: string; badge: string; disponivel
   { id: "premiumNacional", nome: "Autor Premium Nacional", desc: "Máxima visibilidade e participação em até 2 bienais", badge: "", disponivel: true },
   { id: "premiumPlusNacional", nome: "Autor Premium+ Nacional", desc: "Visibilidade total e 16h de participação em até 4 bienais", badge: "★ MAIS COMPLETO", disponivel: true },
   { id: "editoraParceira", nome: "Editora Parceira", desc: "Para editoras: cadastre até 10 autores, cada um com página própria", badge: "", disponivel: true },
-  { id: "editoraPremium", nome: "Editora Premium", desc: "Para editoras: até 10 autores, 120 livros e 1 bienal com até 4 espaços de 2h", badge: "", disponivel: true },
+  { id: "editoraPremium", nome: "Editora Premium", desc: "Para editoras: até 25 autores, 120 livros e 1 bienal com até 4 espaços de 2h", badge: "", disponivel: true },
 ];
 
 const CICLOS: { id: Cycle; label: string }[] = [

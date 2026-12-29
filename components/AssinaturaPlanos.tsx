@@ -419,7 +419,7 @@ export default function AssinaturaPlanos({
             planoParceladoAte={planoParceladoAte ?? null}
             recursos={[
               "Tudo da Editora Parceira",
-              "Até 10 autores com gestão completa, como no Premium+",
+              "Cadastro de até 25 autores da editora, cada um com página própria, livros, galeria e agenda",
               "Até 120 livros cadastrados",
               "Participação em 1 bienal: até 4 espaços de 2 horas",
             ]}

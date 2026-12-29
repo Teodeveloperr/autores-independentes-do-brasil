@@ -15,7 +15,8 @@ import { prisma } from "@/lib/db";
 import { requireAuthor } from "@/lib/auth";
 import { deleteAuthorSession } from "@/lib/session";
 import { centavosFromInput, sanitizeExternalUrl } from "@/lib/format";
-import { podeVenderLivros, podeUsarRecursosExtras, BIO_MAX_CARACTERES_INICIANTE, PORTFOLIO_EVENTOS_MAX_INICIANTE } from "@/lib/plans";
+import { podeVenderLivros, podeUsarRecursosExtras, BIO_MAX_CARACTERES_INICIANTE, PORTFOLIO_EVENTOS_MAX_INICIANTE, PLANO_EDITORA_PREMIUM, LIVROS_MAX_EDITORA_PREMIUM } from "@/lib/plans";
+import { contarLivrosDaEditora, MSG_LIMITE_LIVROS_EDITORA } from "@/lib/editoraAutores";
 import { GENEROS } from "@/lib/genres";
 import { MESES_EVENTO, STATUS_EVENTO, STATUS_PEDIDO, CATEGORIAS_FOTO } from "@/lib/painelOptions";
 import { senhaNovaSchema, textoSchema, intSchema, primeiroErroZod } from "@/lib/validation";
@@ -293,6 +294,10 @@ export async function addBook(formData: FormData): Promise<{ error?: string; id?
 
   const parsed = bookDataFromForm(formData);
   if ("error" in parsed) return parsed;
+
+  if (author.plano === PLANO_EDITORA_PREMIUM && (await contarLivrosDaEditora(author.id)) >= LIVROS_MAX_EDITORA_PREMIUM) {
+    return { error: MSG_LIMITE_LIVROS_EDITORA(LIVROS_MAX_EDITORA_PREMIUM) };
+  }
 
   const ebook = formData.get("formato") === "ebook";
   if (ebook && !podeVenderLivros(author.plano)) {

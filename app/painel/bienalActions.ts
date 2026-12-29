@@ -5,7 +5,7 @@ import { requireAuthor } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { removerHorarioPremiumPlus, reservarHorarioPremiumPlus, validarHorarioPremiumPlus } from "@/lib/contrato/agenda";
-import { ehPlanoNacional } from "@/lib/plans";
+import { temBienalNacional } from "@/lib/plans";
 import { bienalAbertaParaTroca, bienalValida, validarEscolhaNacional, type SlotNacional } from "@/lib/bienalNacional";
 import { gravarReservasNacional, removerReservasNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
 import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
@@ -43,7 +43,7 @@ export async function removerHorarioBienal(): Promise<{ error?: string }> {
 
 export async function salvarEscolhaBienalNacional(selecao: SlotNacional[]): Promise<{ error?: string }> {
   const author = await requireAuthor();
-  if (!ehPlanoNacional(author.plano) || author.status !== "ativo") return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional e Premium+ Nacional." };
+  if (!temBienalNacional(author.plano) || author.status !== "ativo") return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional, Premium+ Nacional e Editora Premium." };
 
   const permitido = await checkRateLimit(`bienal-nacional:${author.id}`, 30, 10);
   if (!permitido) return { error: "Muitas tentativas. Aguarde alguns minutos." };
@@ -67,7 +67,7 @@ export async function salvarEscolhaBienalNacional(selecao: SlotNacional[]): Prom
 
 export async function removerEscolhaBienalNacional(): Promise<{ error?: string }> {
   const author = await requireAuthor();
-  if (!ehPlanoNacional(author.plano)) return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional e Premium+ Nacional." };
+  if (!temBienalNacional(author.plano)) return { error: "Este benefício é exclusivo dos planos Autor Premium Nacional, Premium+ Nacional e Editora Premium." };
   // Só libera o que ainda está dentro do prazo; as bienais que já passaram do prazo ficam com a administração.
   const atuais = await reservasNacionalDoAutor(author.id);
   if (atuais.some((s) => !bienalAbertaParaTroca(s.bienal))) {

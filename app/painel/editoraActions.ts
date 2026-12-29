@@ -11,8 +11,11 @@ import {
   FOTOS_MAX_AUTOR_EDITORA,
   EVENTOS_MAX_AUTOR_EDITORA,
   LIVROS_MAX_AUTOR_EDITORA,
+  LIVROS_MAX_EDITORA_PREMIUM,
+  PLANO_EDITORA_PREMIUM,
   limiteAutoresEditora,
 } from "@/lib/plans";
+import { contarLivrosDaEditora, MSG_LIMITE_LIVROS_EDITORA } from "@/lib/editoraAutores";
 import { GENEROS } from "@/lib/genres";
 import { MESES_EVENTO } from "@/lib/painelOptions";
 import { textoSchema, intSchema, primeiroErroZod } from "@/lib/validation";
@@ -28,7 +31,7 @@ async function editoraLogada() {
   const editora = await requireAuthor();
   const limite = limiteAutoresEditora(editora.plano);
   if (limite === 0 || editora.status !== "ativo") return null;
-  return { id: editora.id, limite };
+  return { id: editora.id, limite, plano: editora.plano };
 }
 
 /** O autor só é acessível se pertencer à editora logada. */
@@ -185,6 +188,9 @@ export async function adicionarLivroAutorEditora(autorId: string, formData: Form
     if (!imagem.ok) return { error: imagem.erro };
   }
 
+  if (editora.plano === PLANO_EDITORA_PREMIUM && (await contarLivrosDaEditora(editora.id)) >= LIVROS_MAX_EDITORA_PREMIUM) {
+    return { error: MSG_LIMITE_LIVROS_EDITORA(LIVROS_MAX_EDITORA_PREMIUM) };
+  }
   const total = await prisma.book.count({ where: { authorId: autor.id } });
   if (total >= LIVROS_MAX_AUTOR_EDITORA) return { error: `Cada autor aceita até ${LIVROS_MAX_AUTOR_EDITORA} livros.` };
 

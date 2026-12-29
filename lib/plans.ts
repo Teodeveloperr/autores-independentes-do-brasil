@@ -19,6 +19,7 @@ export function ehPlanoEditora(plano: string) {
 // Perfil de um autor cadastrado por uma editora: aparece no site (página, galeria, agenda), mas não vende livros.
 export const PLANO_AUTOR_EDITORA = "Autor de Editora";
 export const AUTORES_MAX_EDITORA_PARCEIRA = 10;
+export const AUTORES_MAX_EDITORA_PREMIUM = 25;
 export const FOTOS_MAX_AUTOR_EDITORA = 10;
 export const EVENTOS_MAX_AUTOR_EDITORA = 3;
 export const LIVROS_MAX_AUTOR_EDITORA = 10;
@@ -31,7 +32,9 @@ export const BIO_MAX_AUTOR_EDITORA = 300;
 
 /** Quantos autores a editora pode cadastrar no plano dela (0 = o plano não permite). */
 export function limiteAutoresEditora(plano: string): number {
-  return plano === PLANO_EDITORA_PARCEIRA ? AUTORES_MAX_EDITORA_PARCEIRA : 0;
+  if (plano === PLANO_EDITORA_PARCEIRA) return AUTORES_MAX_EDITORA_PARCEIRA;
+  if (plano === PLANO_EDITORA_PREMIUM) return AUTORES_MAX_EDITORA_PREMIUM;
+  return 0;
 }
 
 export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL, ...PLANOS_EDITORA];
@@ -48,6 +51,17 @@ export const PLANOS_NACIONAIS = [PLANO_PREMIUM_NACIONAL, PLANO_PREMIUM_PLUS_NACI
 
 export function ehPlanoNacional(plano: string) {
   return PLANOS_NACIONAIS.includes(plano);
+}
+
+/** Editora Premium: até 120 livros cadastrados (dela e dos autores dela) e 1 bienal com até 4 espaços de até 2h. */
+export const LIVROS_MAX_EDITORA_PREMIUM = 120;
+export const ESPACOS_MAX_EDITORA_PREMIUM = 4;
+
+/** Planos que usam a tela de escolha de bienal (Nacionais e Editora Premium) e ocupam vagas nas agendas das bienais. */
+export const PLANOS_COM_BIENAL_NACIONAL = [...PLANOS_NACIONAIS, PLANO_EDITORA_PREMIUM];
+
+export function temBienalNacional(plano: string) {
+  return PLANOS_COM_BIENAL_NACIONAL.includes(plano);
 }
 
 /** O plano é Premium (antigo) ou Premium Nacional: mesmos benefícios de visibilidade. */

@@ -16,6 +16,13 @@ export async function sincronizarAutoresDaEditora(editoraId: string, planoValend
 }
 
 /** Tira do ar os autores de toda editora cujo plano venceu (ou cuja conta não está ativa). Usado pelo cron diário. */
+/** Livros cadastrados pela editora: os dela mais os dos autores dela. */
+export async function contarLivrosDaEditora(editoraId: string): Promise<number> {
+  return prisma.book.count({ where: { OR: [{ authorId: editoraId }, { author: { editoraId } }] } });
+}
+
+export const MSG_LIMITE_LIVROS_EDITORA = (limite: number) => `A Editora Premium aceita até ${limite} livros cadastrados (somando os da editora e os dos autores dela).`;
+
 export async function ocultarAutoresDeEditorasVencidas(): Promise<number> {
   const r = await prisma.author.updateMany({
     where: {

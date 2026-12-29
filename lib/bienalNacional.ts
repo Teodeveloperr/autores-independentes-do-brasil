@@ -10,7 +10,7 @@ import * as rio from "@/lib/contrato/config";
 import * as sergipe from "@/lib/contratoSergipe/config";
 import * as pernambuco from "@/lib/contratoPernambuco/config";
 import * as ceara from "@/lib/contratoCeara/config";
-import { PLANO_PREMIUM_PLUS_NACIONAL } from "@/lib/plans";
+import { PLANO_EDITORA_PREMIUM, PLANO_PREMIUM_PLUS_NACIONAL, ESPACOS_MAX_EDITORA_PREMIUM } from "@/lib/plans";
 
 /** Premium+ Nacional: 16h no total, em até 4 bienais, sempre em múltiplos de 4h por bienal. */
 export const HORAS_PREMIUM_PLUS_NACIONAL = 16;
@@ -20,6 +20,11 @@ export const BIENAIS_MAX_PREMIUM_PLUS_NACIONAL = 4;
 
 export function ehPremiumPlusNacionalPlano(plano: string | undefined): boolean {
   return plano === PLANO_PREMIUM_PLUS_NACIONAL;
+}
+
+/** Editora Premium: 1 bienal, de 1 até 4 espaços (Rio/Pernambuco: 2h cada; Sergipe: bloco de 4h; Ceará: dia de presença). */
+export function ehEditoraPremiumPlano(plano: string | undefined): boolean {
+  return plano === PLANO_EDITORA_PREMIUM;
 }
 
 /** Horas de participação que um bloco vale (uma "unidade" de 4h tem `blocos.uma` blocos). */
@@ -182,7 +187,8 @@ export function validarEscolhaNacional(
   opcoes: { agora?: Date; validoAte?: string | null; existentes?: SlotNacional[]; plano?: string } = {}
 ): string | null {
   const premiumPlus = ehPremiumPlusNacionalPlano(opcoes.plano);
-  const maxBienais = premiumPlus ? BIENAIS_MAX_PREMIUM_PLUS_NACIONAL : BIENAIS_MAX_NACIONAL;
+  const editora = ehEditoraPremiumPlano(opcoes.plano);
+  const maxBienais = editora ? 1 : premiumPlus ? BIENAIS_MAX_PREMIUM_PLUS_NACIONAL : BIENAIS_MAX_NACIONAL;
   const agora = opcoes.agora ?? new Date();
   const existentes = opcoes.existentes ?? [];
   if (selecao.length === 0) return "Escolha ao menos uma bienal, o dia e o horário.";
@@ -200,7 +206,8 @@ export function validarEscolhaNacional(
     porBienal.set(s.bienal, [...(porBienal.get(s.bienal) ?? []), s]);
   }
 
-  if (porBienal.size > maxBienais) return `O plano dá direito a participar de até ${maxBienais} bienais.`;
+  if (porBienal.size > maxBienais) return editora ? "O plano dá direito a participar de 1 bienal." : `O plano dá direito a participar de até ${maxBienais} bienais.`;
+  if (editora && selecao.length > ESPACOS_MAX_EDITORA_PREMIUM) return `O plano dá direito a até ${ESPACOS_MAX_EDITORA_PREMIUM} espaços na bienal.`;
 
   for (const [bienal, slots] of porBienal) {
     const c = CONFIG_BIENAL[bienal];
@@ -208,6 +215,7 @@ export function validarEscolhaNacional(
     if (!bienalAbertaParaTroca(bienal, agora)) {
       const iguais = antigos.length === slots.length && slots.every((s) => antigos.some((a) => chaveSlot(a) === chaveSlot(s)));
       if (!iguais) return `O prazo para trocar a participação na ${c.nome} já passou. Fale com a administração.`;
+      if (editora) continue;
       if (premiumPlus && slots.length % c.blocos.uma !== 0) return `A participação na ${c.nome} precisa ser em múltiplos de 4 horas.`;
       continue;
     }
@@ -215,6 +223,7 @@ export function validarEscolhaNacional(
     if (mudou && !bienalDentroDoPlano(bienal, opcoes.validoAte ?? null)) {
       return `A ${c.nome} acontece depois do vencimento do seu plano. Renove o plano para participar.`;
     }
+    if (editora) continue;
     if (premiumPlus) {
       if (slots.length % c.blocos.uma !== 0) return `Na ${c.nome}, escolha de 4 em 4 horas (${c.blocos.uma === 1 ? "1 bloco" : c.blocos.uma + " blocos de 2h"} por vez).`;
       continue;

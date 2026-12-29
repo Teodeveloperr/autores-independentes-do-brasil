@@ -10,7 +10,7 @@ import { perfilHref } from "@/lib/slug";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { carregarOcupacao, horariosDasReservas } from "@/lib/contrato/agenda";
 import { kitPorId } from "@/lib/kits";
-import { ehPlanoNacional, limiteAutoresEditora } from "@/lib/plans";
+import { temBienalNacional, limiteAutoresEditora } from "@/lib/plans";
 import { carregarOcupacaoNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
 import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
 
@@ -80,7 +80,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
   // Premium Nacional: escolhe 1 bienal (4h) ou 2 bienais (2h em cada).
   let bienalNacional: DadosBienalNacionalPainel | null = null;
-  if (ehPlanoNacional(author.plano)) {
+  if (temBienalNacional(author.plano)) {
     const [ocupacao, reservas] = await Promise.all([carregarOcupacaoNacional(author.id), reservasNacionalDoAutor(author.id)]);
     bienalNacional = { ocupacao, reservas, validoAte: validadePlanoNacional(author), plano: author.plano };
   }
