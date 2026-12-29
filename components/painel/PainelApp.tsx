@@ -8,6 +8,7 @@ import { firstName, initials } from "@/lib/format";
 import { perfilHref } from "@/lib/slug";
 import type { AuthorWithRelations, DadosBienalPainel, DadosBienalNacionalPainel, DadosEditoraPainel, PainelView, PedidoImpressaoResumo } from "./types";
 import EditoraAutoresView from "./EditoraAutoresView";
+import EditoraDashboardView from "./EditoraDashboardView";
 import BienalView from "./BienalView";
 import BienalNacionalView from "./BienalNacionalView";
 import ImprimirView from "./ImprimirView";
@@ -69,6 +70,8 @@ export default function PainelApp({
 }) {
   const [view, setView] = useState<PainelView>(abaInicial ?? "dash");
 
+  // Editora Parceira: menu enxuto (sem livros, vendas, pedidos, galeria, agenda etc. da conta dela).
+  const menuEditora = editora !== null;
   const unreadCount = author.conversas.filter((c) => c.unread).length;
   const nome = author.nome || "Autor(a)";
 
@@ -81,16 +84,16 @@ export default function PainelApp({
         </Link>
         <button onClick={() => setView("dash")} style={sidebarBtn(view === "dash")}>📊 Dashboard</button>
         <button onClick={() => setView("perfil")} style={sidebarBtn(view === "perfil")}>👤 Meu Perfil</button>
-        <button onClick={() => setView("divulgacao")} style={sidebarBtn(view === "divulgacao")}>📣 Divulgar meu perfil</button>
-        <button onClick={() => setView("livros")} style={sidebarBtn(view === "livros")}>📚 Meus Livros</button>
-        {author.status === "ativo" && (
+        {!menuEditora && <button onClick={() => setView("divulgacao")} style={sidebarBtn(view === "divulgacao")}>📣 Divulgar meu perfil</button>}
+        {!menuEditora && <button onClick={() => setView("livros")} style={sidebarBtn(view === "livros")}>📚 Meus Livros</button>}
+        {!menuEditora && author.status === "ativo" && (
           <button onClick={() => setView("imprimir")} style={sidebarBtn(view === "imprimir")}>
             🖨️ Imprimir meu livro
             <span style={{ background: "#FFDF00", color: "#002776", padding: "2px 8px", borderRadius: "12px", fontSize: "11px", fontWeight: 700, marginLeft: "auto" }}>novo</span>
           </button>
         )}
-        <button onClick={() => setView("pedidos")} style={sidebarBtn(view === "pedidos")}>📋 Pedidos</button>
-        {author.plano !== "Iniciante" && (
+        {!menuEditora && <button onClick={() => setView("pedidos")} style={sidebarBtn(view === "pedidos")}>📋 Pedidos</button>}
+        {!menuEditora && author.plano !== "Iniciante" && (
           <button onClick={() => setView("vendas")} style={sidebarBtn(view === "vendas")}>💰 Vendas e Relatórios</button>
         )}
         {bienal && (
@@ -117,8 +120,8 @@ export default function PainelApp({
             </span>
           </button>
         )}
-        <button onClick={() => setView("galeria")} style={sidebarBtn(view === "galeria")}>🖼️ Galeria de Fotos</button>
-        <button onClick={() => setView("eventos")} style={sidebarBtn(view === "eventos")}>📅 Eventos</button>
+        {!menuEditora && <button onClick={() => setView("galeria")} style={sidebarBtn(view === "galeria")}>🖼️ Galeria de Fotos</button>}
+        {!menuEditora && <button onClick={() => setView("eventos")} style={sidebarBtn(view === "eventos")}>📅 Eventos</button>}
         <button onClick={() => setView("mensagens")} style={sidebarBtn(view === "mensagens")}>
           💬 Mensagens
           {unreadCount > 0 && (
@@ -128,8 +131,8 @@ export default function PainelApp({
           )}
         </button>
         <button onClick={() => setView("chat")} style={sidebarBtn(view === "chat")}>🗨️ Chat da Comunidade</button>
-        <button onClick={() => setView("avaliacoes")} style={sidebarBtn(view === "avaliacoes")}>⭐ Avaliações</button>
-        <button onClick={() => setView("portfolio")} style={sidebarBtn(view === "portfolio")}>📄 Portfólio</button>
+        {!menuEditora && <button onClick={() => setView("avaliacoes")} style={sidebarBtn(view === "avaliacoes")}>⭐ Avaliações</button>}
+        {!menuEditora && <button onClick={() => setView("portfolio")} style={sidebarBtn(view === "portfolio")}>📄 Portfólio</button>}
         <button onClick={() => setView("configuracoes")} style={sidebarBtn(view === "configuracoes")}>⚙️ Configurações</button>
         <button
           onClick={() => logout()}
@@ -194,7 +197,8 @@ export default function PainelApp({
               ❌ Não foi possível conectar sua conta do Mercado Pago. Tente novamente em Configurações.
             </div>
           )}
-          {view === "dash" && <DashboardView author={author} onNavigate={setView} maxVisualizacoesGlobal={maxVisualizacoesGlobal} />}
+          {view === "dash" && menuEditora && editora && <EditoraDashboardView author={author} editora={editora} onNavigate={setView} />}
+          {view === "dash" && !menuEditora && <DashboardView author={author} onNavigate={setView} maxVisualizacoesGlobal={maxVisualizacoesGlobal} />}
           {view === "perfil" && <PerfilView author={author} />}
           {view === "livros" && <LivrosView author={author} />}
           {view === "imprimir" && <ImprimirView authorId={author.id} pedidos={pedidosImpressao} kitsPendentes={kitsPendentes}nomeInicial={author.nome ?? ""} emailInicial={author.email ?? ""} />}
