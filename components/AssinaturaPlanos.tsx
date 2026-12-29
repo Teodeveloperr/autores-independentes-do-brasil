@@ -396,7 +396,7 @@ export default function AssinaturaPlanos({
         ))}
       </div>
       {aba === "editoras" && (
-        <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px", maxWidth: "900px", margin: "0 auto", alignItems: "start" }}>
+        <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px", maxWidth: "900px", margin: "0 auto", alignItems: "stretch" }}>
           <PlanoPagoCard
             slug="editoraParceira"
             ciclo={ciclo}
@@ -414,7 +414,6 @@ export default function AssinaturaPlanos({
             slug="editoraPremium"
             ciclo={ciclo}
             destaqueLabel="★ MAIS COMPLETO"
-            elevado
             isLoggedIn={isLoggedIn}
             planoAtual={planoAtual}
             planoParceladoAte={planoParceladoAte ?? null}
