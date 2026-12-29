@@ -26,6 +26,7 @@ import PortfolioView from "./PortfolioView";
 import DivulgacaoView from "./DivulgacaoView";
 import ConfiguracoesView from "./ConfiguracoesView";
 import AgradecimentoGrupoPopup from "./AgradecimentoGrupoPopup";
+import { PLANO_EDITORA_PREMIUM } from "@/lib/plans";
 
 const sidebarBtn = (active: boolean): React.CSSProperties => ({
   display: "flex",
@@ -71,7 +72,9 @@ export default function PainelApp({
   const [view, setView] = useState<PainelView>(abaInicial ?? "dash");
 
   // Editora Parceira: menu enxuto (sem livros, vendas, pedidos, galeria, agenda etc. da conta dela).
-  const menuEditora = editora !== null;
+  // Editora Premium: mesmo menu enxuto, mas com Meus Livros (a tela de autores dela ainda não existe).
+  const editoraPremium = author.plano === PLANO_EDITORA_PREMIUM && author.status === "ativo";
+  const menuEditora = editora !== null || editoraPremium;
   const unreadCount = author.conversas.filter((c) => c.unread).length;
   const nome = author.nome || "Autor(a)";
 
@@ -85,7 +88,7 @@ export default function PainelApp({
         <button onClick={() => setView("dash")} style={sidebarBtn(view === "dash")}>📊 Dashboard</button>
         <button onClick={() => setView("perfil")} style={sidebarBtn(view === "perfil")}>👤 Meu Perfil</button>
         {!menuEditora && <button onClick={() => setView("divulgacao")} style={sidebarBtn(view === "divulgacao")}>📣 Divulgar meu perfil</button>}
-        {!menuEditora && <button onClick={() => setView("livros")} style={sidebarBtn(view === "livros")}>📚 Meus Livros</button>}
+        {(!menuEditora || editoraPremium) && <button onClick={() => setView("livros")} style={sidebarBtn(view === "livros")}>📚 Meus Livros</button>}
         {!menuEditora && author.status === "ativo" && (
           <button onClick={() => setView("imprimir")} style={sidebarBtn(view === "imprimir")}>
             🖨️ Imprimir meu livro
@@ -197,7 +200,7 @@ export default function PainelApp({
               ❌ Não foi possível conectar sua conta do Mercado Pago. Tente novamente em Configurações.
             </div>
           )}
-          {view === "dash" && menuEditora && editora && <EditoraDashboardView author={author} editora={editora} onNavigate={setView} />}
+          {view === "dash" && menuEditora && <EditoraDashboardView author={author} editora={editora} onNavigate={setView} />}
           {view === "dash" && !menuEditora && <DashboardView author={author} onNavigate={setView} maxVisualizacoesGlobal={maxVisualizacoesGlobal} />}
           {view === "perfil" && <PerfilView author={author} />}
           {view === "livros" && <LivrosView author={author} />}
