@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { atribuirSlugsFaltantes } from "@/lib/autorSlug";
+import { ocultarAutoresDeEditorasVencidas } from "@/lib/editoraAutores";
 import { prisma } from "@/lib/db";
 import { processarRepasse, enviarConfirmacaoRecebimento } from "@/lib/repasse";
 import { processarRepasseKit, processarRepasseParceiro } from "@/lib/repasseParceiro";
@@ -263,7 +264,11 @@ export async function GET(request: Request) {
     where: { author: { OR: [{ plano: { notIn: ["Autor Premium Nacional", "Autor Premium+ Nacional"] } }, { status: { not: "ativo" } }] } },
   });
 
+  // Autores cadastrados por uma editora saem do site quando o plano da editora vence.
+  const autoresDeEditoraOcultados = await ocultarAutoresDeEditorasVencidas();
+
   return NextResponse.json({
+    autoresDeEditoraOcultados,
     reservasNacionalLiberadas: reservasNacionalLiberadas.count,
     avisosPremiumDescontinuado,
     reservasBienalLiberadas: reservasBienalLiberadas.count,

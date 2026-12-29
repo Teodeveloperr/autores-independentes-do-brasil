@@ -6,7 +6,29 @@ export const PLANO_PREMIUM_NACIONAL = "Autor Premium Nacional";
 // Quem contrata hoje leva o "Autor Premium+ Nacional" (mesmos benefícios + 16h de participação em até 4 bienais).
 export const PLANO_PREMIUM_PLUS_NACIONAL = "Autor Premium+ Nacional";
 
-export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
+// Planos de EDITORA: a editora se cadastra como uma conta de autor (com o nome da editora), paga o plano e, dentro do
+// painel, cadastra os autores dela. Pagamento único de 12 meses, com as mesmas regras de parcelamento e desconto dos Nacional.
+export const PLANO_EDITORA_PARCEIRA = "Editora Parceira";
+export const PLANO_EDITORA_PREMIUM = "Editora Premium";
+export const PLANOS_EDITORA = [PLANO_EDITORA_PARCEIRA, PLANO_EDITORA_PREMIUM];
+
+export function ehPlanoEditora(plano: string) {
+  return PLANOS_EDITORA.includes(plano);
+}
+
+// Perfil de um autor cadastrado por uma editora: aparece no site (página, galeria, agenda), mas não vende livros.
+export const PLANO_AUTOR_EDITORA = "Autor de Editora";
+export const AUTORES_MAX_EDITORA_PARCEIRA = 10;
+export const FOTOS_MAX_AUTOR_EDITORA = 10;
+export const EVENTOS_MAX_AUTOR_EDITORA = 3;
+export const BIO_MAX_AUTOR_EDITORA = 300;
+
+/** Quantos autores a editora pode cadastrar no plano dela (0 = o plano não permite). */
+export function limiteAutoresEditora(plano: string): number {
+  return plano === PLANO_EDITORA_PARCEIRA ? AUTORES_MAX_EDITORA_PARCEIRA : 0;
+}
+
+export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL, ...PLANOS_EDITORA];
 
 export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
 
@@ -77,7 +99,7 @@ export function valorRepasseCentavosLiquido(
 }
 
 // Galeria de fotos completa (categorizada) e agenda de eventos.
-export const PLANOS_COM_RECURSOS_EXTRAS = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
+export const PLANOS_COM_RECURSOS_EXTRAS = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL, PLANO_AUTOR_EDITORA];
 
 export function podeUsarRecursosExtras(plano: string) {
   return PLANOS_COM_RECURSOS_EXTRAS.includes(plano);
@@ -89,6 +111,8 @@ export const PORTFOLIO_EVENTOS_MAX_INICIANTE = 3;
 
 // Ordem de destaque (Autores/Livros/Home) — maior primeiro.
 export const PLANO_RANK: Record<string, number> = {
+  [PLANO_EDITORA_PREMIUM]: 2,
+  [PLANO_EDITORA_PARCEIRA]: 1,
   "Autor Premium+": 3,
   [PLANO_PREMIUM_PLUS_NACIONAL]: 3,
   "Autor Premium": 2,
@@ -116,7 +140,7 @@ export function relatorioVendasNivel(plano: string): NivelRelatorioVendas {
   return "nenhum";
 }
 
-export type PlanoPagoSlug = "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional";
+export type PlanoPagoSlug = "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional" | "editoraParceira" | "editoraPremium";
 
 export const PLANOS_PAGOS: Record<
   PlanoPagoSlug,
@@ -139,6 +163,9 @@ export const PLANOS_PAGOS: Record<
   premiumPlus: { nome: "Autor Premium+", valorMensalCentavos: 7500, valorMensalAnualCentavos: 7500 },
   // Pagamento único de R$ 1.990,90 por 12 meses (Pix à vista ou cartão em até 12x); 10% de desconto no Pix e até 6x.
   premiumPlusNacional: { nome: PLANO_PREMIUM_PLUS_NACIONAL, valorMensalCentavos: 16591, valorMensalAnualCentavos: 16591, valorUnicoCentavos: 199090 },
+  // Planos de editora: pagamento único de 12 meses (R$ 1.999,00 e R$ 3.499,00), mesmas regras de parcelamento e desconto.
+  editoraParceira: { nome: PLANO_EDITORA_PARCEIRA, valorMensalCentavos: 16658, valorMensalAnualCentavos: 16658, valorUnicoCentavos: 199900 },
+  editoraPremium: { nome: PLANO_EDITORA_PREMIUM, valorMensalCentavos: 29158, valorMensalAnualCentavos: 29158, valorUnicoCentavos: 349900 },
 };
 
 // Premium+ é vendido só no ciclo anual — parte do valor (ver PREMIUM_PLUS_VALOR_*) é
@@ -150,13 +177,15 @@ export const CICLOS_PLANO_PAGO: Record<PlanoPagoSlug, CicloAssinatura[]> = {
   premiumNacional: ["anual"],
   premiumPlus: ["anual"],
   premiumPlusNacional: ["anual"],
+  editoraParceira: ["anual"],
+  editoraPremium: ["anual"],
 };
 
 // Planos que podem ser contratados hoje (o Premium antigo só existe para quem já assina).
-export const PLANOS_VENDIDOS: PlanoPagoSlug[] = ["essencial", "premiumNacional", "premiumPlusNacional"];
+export const PLANOS_VENDIDOS: PlanoPagoSlug[] = ["essencial", "premiumNacional", "premiumPlusNacional", "editoraParceira", "editoraPremium"];
 
 // Planos de pagamento único (sem renovação automática): cartão em até N parcelas ou Pix à vista.
-export const PARCELAS_MAX_PLANO_UNICO: Partial<Record<PlanoPagoSlug, number>> = { premiumNacional: 12, premiumPlusNacional: 12 };
+export const PARCELAS_MAX_PLANO_UNICO: Partial<Record<PlanoPagoSlug, number>> = { premiumNacional: 12, premiumPlusNacional: 12, editoraParceira: 12, editoraPremium: 12 };
 
 // Desconto dos planos de pagamento único: vale no Pix à vista e no cartão em até N parcelas (de N+1 em diante, valor cheio).
 export const DESCONTO_PLANO_UNICO_PERCENTUAL = 10;

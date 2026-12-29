@@ -6,7 +6,8 @@ import Link from "next/link";
 import { logout } from "@/app/painel/actions";
 import { firstName, initials } from "@/lib/format";
 import { perfilHref } from "@/lib/slug";
-import type { AuthorWithRelations, DadosBienalPainel, DadosBienalNacionalPainel, PainelView, PedidoImpressaoResumo } from "./types";
+import type { AuthorWithRelations, DadosBienalPainel, DadosBienalNacionalPainel, DadosEditoraPainel, PainelView, PedidoImpressaoResumo } from "./types";
+import EditoraAutoresView from "./EditoraAutoresView";
 import BienalView from "./BienalView";
 import BienalNacionalView from "./BienalNacionalView";
 import ImprimirView from "./ImprimirView";
@@ -48,6 +49,7 @@ export default function PainelApp({
   maxVisualizacoesGlobal,
   bienal,
   bienalNacional,
+  editora,
   pedidosImpressao,
   kitsPendentes,
   abaInicial,
@@ -56,6 +58,7 @@ export default function PainelApp({
   abaInicial?: PainelView;
   bienal: DadosBienalPainel | null;
   bienalNacional: DadosBienalNacionalPainel | null;
+  editora: DadosEditoraPainel | null;
   pedidosImpressao: PedidoImpressaoResumo[];
   author: AuthorWithRelations;
   temSenha: boolean;
@@ -104,6 +107,14 @@ export default function PainelApp({
             {bienalNacional.reservas.length === 0 && (
               <span style={{ background: "#FFDF00", color: "#002776", padding: "2px 8px", borderRadius: "12px", fontSize: "11px", fontWeight: 700, marginLeft: "auto" }}>escolher</span>
             )}
+          </button>
+        )}
+        {editora && (
+          <button onClick={() => setView("editora")} style={sidebarBtn(view === "editora")}>
+            🏛️ Autores da editora
+            <span style={{ background: "#FFDF00", color: "#002776", padding: "2px 8px", borderRadius: "12px", fontSize: "11px", fontWeight: 700, marginLeft: "auto" }}>
+              {editora.autores.length}/{editora.limiteAutores}
+            </span>
           </button>
         )}
         <button onClick={() => setView("galeria")} style={sidebarBtn(view === "galeria")}>🖼️ Galeria de Fotos</button>
@@ -190,6 +201,7 @@ export default function PainelApp({
           {view === "pedidos" && <PedidosView author={author} />}
           {view === "eventos" && <EventosView author={author} />}
           {view === "bienal" && (bienalNacional ? <BienalNacionalView dados={bienalNacional} /> : <BienalView plano={author.plano} bienal={bienal} />)}
+          {view === "editora" && editora && <EditoraAutoresView dados={editora} />}
           {view === "galeria" && <GaleriaView author={author} />}
           {view === "mensagens" && <MensagensView author={author} />}
           {view === "chat" && <ChatComunidadeView authorId={author.id} />}

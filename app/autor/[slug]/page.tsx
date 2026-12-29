@@ -72,6 +72,7 @@ export default async function PerfilPage({ params }: { params: Promise<{ slug: s
         eventos: { orderBy: { createdAt: "desc" } },
         fotos: { orderBy: { createdAt: "desc" } },
         avaliacoes: { orderBy: { createdAt: "desc" } },
+        editora: { select: { nome: true } },
       },
     }),
     getCurrentAuthor(),
@@ -132,8 +133,9 @@ export default async function PerfilPage({ params }: { params: Promise<{ slug: s
               }}
             />
             <h1 style={{ fontSize: "22px", fontWeight: 700, color: "#262626", marginBottom: "8px" }}>{author.nome}</h1>
+            {author.editora && <div style={{ fontSize: "13px", color: "#666", marginBottom: "8px" }}>Autor(a) da editora {author.editora.nome}</div>}
             <p style={{ fontSize: "14px", color: "#666", marginBottom: "4px" }}>
-              Escritor{author.profissoes ? ` | ${author.profissoes}` : ""} • {author.generos.join(", ")} • {author.cidade}
+              {["Escritor" + (author.profissoes ? ` | ${author.profissoes}` : ""), author.generos.join(", "), author.cidade].filter(Boolean).join(" • ")}
             </p>
             {author.fraseApresentacao && (
               <p style={{ fontSize: "14px", color: "#002776", fontStyle: "italic", marginTop: "8px" }}>&quot;{author.fraseApresentacao}&quot;</p>

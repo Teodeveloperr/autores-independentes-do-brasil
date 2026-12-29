@@ -27,6 +27,8 @@ const PLANS: { id: PlanId; nome: string; desc: string; badge: string; disponivel
   { id: "essencial", nome: "Autor Essencial", desc: "Tudo que você precisa para vender e divulgar", badge: "", disponivel: true },
   { id: "premiumNacional", nome: "Autor Premium Nacional", desc: "Máxima visibilidade e participação em até 2 bienais", badge: "", disponivel: true },
   { id: "premiumPlusNacional", nome: "Autor Premium+ Nacional", desc: "Visibilidade total e 16h de participação em até 4 bienais", badge: "★ MAIS COMPLETO", disponivel: true },
+  { id: "editoraParceira", nome: "Editora Parceira", desc: "Para editoras: cadastre até 10 autores, cada um com página própria", badge: "", disponivel: true },
+  { id: "editoraPremium", nome: "Editora Premium", desc: "Para editoras: até 10 autores, 120 livros e 1 bienal com até 4 espaços de 2h", badge: "", disponivel: true },
 ];
 
 const CICLOS: { id: Cycle; label: string }[] = [
@@ -73,7 +75,7 @@ export default function CadastroWizard() {
   const planoParam = searchParams.get("plano");
   const cicloParam = searchParams.get("ciclo");
   const planoInicial: PlanId =
-    planoParam === "essencial" || planoParam === "premiumNacional" || planoParam === "premiumPlusNacional"
+    planoParam === "essencial" || planoParam === "premiumNacional" || planoParam === "premiumPlusNacional" || planoParam === "editoraParceira" || planoParam === "editoraPremium"
       ? planoParam
       : planoParam === "premium"
         ? "premiumNacional" // o Premium antigo não é mais vendido: quem chega por link antigo vai para o Nacional
@@ -358,7 +360,7 @@ export default function CadastroWizard() {
           )}
           {planoUnico && (
             <p style={{ fontSize: "12px", color: "#666", background: "#F6F6F6", padding: "10px 14px", borderRadius: "6px", marginBottom: "20px" }}>
-              O {PLANOS_PAGOS[plan as PlanoPagoSlug].nome.replace("Autor ", "")} é um pagamento único de {brl(PLANOS_PAGOS[plan as PlanoPagoSlug].valorUnicoCentavos ?? 0)}, válido por 12 meses (Pix à vista ou cartão em até 12x), sem renovação automática. 10% de desconto no Pix e no cartão em até 6x.
+              {plan.startsWith("editora") ? "A" : "O"} {PLANOS_PAGOS[plan as PlanoPagoSlug].nome.replace("Autor ", "")} é um pagamento único de {brl(PLANOS_PAGOS[plan as PlanoPagoSlug].valorUnicoCentavos ?? 0)}, válido por 12 meses (Pix à vista ou cartão em até 12x), sem renovação automática. 10% de desconto no Pix e no cartão em até 6x.
             </p>
           )}
           {!escolhaNaTela && (

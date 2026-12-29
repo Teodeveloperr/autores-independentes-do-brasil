@@ -34,7 +34,7 @@ function PlanoPagoCard({
   planoAtual,
   planoParceladoAte,
 }: {
-  slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional";
+  slug: "essencial" | "premium" | "premiumNacional" | "premiumPlus" | "premiumPlusNacional" | "editoraParceira" | "editoraPremium";
   ciclo: CicloAssinatura;
   destaqueLabel?: string;
   elevado?: boolean;
@@ -396,9 +396,35 @@ export default function AssinaturaPlanos({
         ))}
       </div>
       {aba === "editoras" && (
-        <div style={{ maxWidth: "640px", margin: "0 auto", background: "white", color: "#262626", borderRadius: "8px", padding: "32px", textAlign: "center" }}>
-          <div style={{ fontWeight: 700, fontSize: "18px", color: "#002776", marginBottom: "8px" }}>Planos para editoras</div>
-          <p style={{ fontSize: "14px", color: "#666", margin: 0 }}>Em breve, planos pensados para editoras. Volte em breve para conhecer.</p>
+        <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px", maxWidth: "900px", margin: "0 auto", alignItems: "start" }}>
+          <PlanoPagoCard
+            slug="editoraParceira"
+            ciclo={ciclo}
+            isLoggedIn={isLoggedIn}
+            planoAtual={planoAtual}
+            planoParceladoAte={planoParceladoAte ?? null}
+            recursos={[
+              "Cadastro de até 10 autores da editora, cada um com página própria (foto e minibiografia)",
+              "Galeria de até 10 fotos e agenda de até 3 eventos por autor",
+              "Participação em 1 bienal: 2 espaços de 2 horas",
+              "Pagamento único de 12 meses",
+            ]}
+          />
+          <PlanoPagoCard
+            slug="editoraPremium"
+            ciclo={ciclo}
+            destaqueLabel="★ MAIS COMPLETO"
+            elevado
+            isLoggedIn={isLoggedIn}
+            planoAtual={planoAtual}
+            planoParceladoAte={planoParceladoAte ?? null}
+            recursos={[
+              "Tudo da Editora Parceira",
+              "Até 10 autores com gestão completa, como no Premium+",
+              "Até 120 livros cadastrados",
+              "Participação em 1 bienal: até 4 espaços de 2 horas",
+            ]}
+          />
         </div>
       )}
       <div className="responsive-grid" style={{ display: aba === "autores" ? "grid" : "none", gridTemplateColumns: "repeat(4, 1fr)", gap: "20px", maxWidth: "1360px", margin: "0 auto", alignItems: "start" }}>

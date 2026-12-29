@@ -4,11 +4,13 @@ import { prisma } from "@/lib/db";
 import { garantirSlug } from "@/lib/autorSlug";
 import { carregarDadosPrevia, urlPrevia } from "@/lib/previaAutor";
 import PainelApp from "@/components/painel/PainelApp";
-import type { DadosBienalPainel, DadosBienalNacionalPainel } from "@/components/painel/types";
+import type { DadosBienalPainel, DadosBienalNacionalPainel, DadosEditoraPainel } from "@/components/painel/types";
+import { sincronizarAutoresDaEditora } from "@/lib/editoraAutores";
+import { perfilHref } from "@/lib/slug";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { carregarOcupacao, horariosDasReservas } from "@/lib/contrato/agenda";
 import { kitPorId } from "@/lib/kits";
-import { ehPlanoNacional } from "@/lib/plans";
+import { ehPlanoNacional, limiteAutoresEditora } from "@/lib/plans";
 import { carregarOcupacaoNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
 import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
 
@@ -83,8 +85,33 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
     bienalNacional = { ocupacao, reservas, validoAte: validadePlanoNacional(author), plano: author.plano };
   }
 
+  // Editora Parceira: lista os autores cadastrados por ela (e religa os perfis se o plano foi renovado).
+  let editora: DadosEditoraPainel | null = null;
+  const limiteAutores = limiteAutoresEditora(author.plano);
+  if (limiteAutores > 0 && author.status === "ativo") {
+    await sincronizarAutoresDaEditora(author.id, true);
+    const autores = await prisma.author.findMany({
+      where: { editoraId: author.id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        nome: true,
+        bio: true,
+        fotoUrl: true,
+        fotos: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, url: true } },
+        eventos: { orderBy: { createdAt: "desc" }, select: { id: true, nome: true, diaInicio: true, mes: true, ano: true, local: true } },
+      },
+    });
+    editora = {
+      limiteAutores,
+      autores: autores.map((a) => ({ id: a.id, nome: a.nome, bio: a.bio ?? "", fotoUrl: a.fotoUrl, href: perfilHref(a), fotos: a.fotos, eventos: a.eventos })),
+    };
+  }
+
   return (
     <PainelApp
+      editora={editora}
       abaInicial={aba === "imprimir" ? "imprimir" : undefined}
       bienal={bienal}
       bienalNacional={bienalNacional}

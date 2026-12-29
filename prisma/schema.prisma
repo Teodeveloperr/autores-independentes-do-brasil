@@ -117,6 +117,14 @@ model Author {
   assinaturaPagamentos SubscriptionPayment[]
   portfolioEventos     PortfolioEvento[]
   chatMensagens        ChatMensagem[]
+
+  // Autor cadastrado por uma editora (plano Editora): perfil sem login, ligado à conta da editora.
+  // Some do site (status "editora_inativa") quando o plano da editora vence.
+  editoraId        String?
+  editora          Author?  @relation("AutoresDaEditora", fields: [editoraId], references: [id], onDelete: Cascade)
+  autoresDaEditora Author[] @relation("AutoresDaEditora")
+
+  @@index([editoraId])
 }
 
 model AuthorPasskey {

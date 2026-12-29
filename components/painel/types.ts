@@ -25,7 +25,24 @@ export type DadosBienalPainel = {
 /** Pedido de impressão, como aparece na lista do painel. */
 export type PedidoImpressaoResumo = { id: string; numero: number; titulo: string; tiragem: number; status: string; aguardandoPagamento: boolean; pagamentoUrl: string | null; enviadoEm: string };
 
-export type PainelView = "imprimir" | "bienal" | "dash" | "perfil" | "livros" | "pedidos" | "eventos" | "galeria" | "mensagens" | "chat" | "avaliacoes" | "vendas" | "portfolio" | "divulgacao" | "configuracoes";
+/** Autor cadastrado pela editora, com a galeria e a agenda dele. */
+export type AutorDaEditoraPainel = {
+  id: string;
+  nome: string;
+  bio: string;
+  fotoUrl: string | null;
+  href: string;
+  fotos: Array<{ id: string; titulo: string; url: string }>;
+  eventos: Array<{ id: string; nome: string; diaInicio: number; mes: string; ano: number; local: string }>;
+};
+
+/** Painel da editora (plano Editora Parceira): os autores que ela cadastrou e os limites. */
+export type DadosEditoraPainel = {
+  limiteAutores: number;
+  autores: AutorDaEditoraPainel[];
+};
+
+export type PainelView = "editora" | "imprimir" | "bienal" | "dash" | "perfil" | "livros" | "pedidos" | "eventos" | "galeria" | "mensagens" | "chat" | "avaliacoes" | "vendas" | "portfolio" | "divulgacao" | "configuracoes";
 
 export type AuthorWithRelations = Prisma.AuthorGetPayload<{
   omit: { senhaHash: true };
