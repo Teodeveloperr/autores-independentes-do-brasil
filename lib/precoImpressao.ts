@@ -383,6 +383,12 @@ export function calcularPrecoImpressao(e: EntradaPreco): ResultadoPreco {
   };
 }
 
+/** Desconto sobre o valor dos livros (o frete não entra). Cliente e servidor usam esta mesma conta. */
+export function descontoImpressaoCentavos(totalLivrosCentavos: number, percentual: number): number {
+  if (!(percentual > 0)) return 0;
+  return Math.round((totalLivrosCentavos * percentual) / 100);
+}
+
 /** "R$ 1.234,56" a partir de centavos. */
 export function formatarReais(centavos: number): string {
   return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

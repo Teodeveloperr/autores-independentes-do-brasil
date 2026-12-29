@@ -26,7 +26,7 @@ import PortfolioView from "./PortfolioView";
 import DivulgacaoView from "./DivulgacaoView";
 import ConfiguracoesView from "./ConfiguracoesView";
 import AgradecimentoGrupoPopup from "./AgradecimentoGrupoPopup";
-import { PLANO_EDITORA_PREMIUM } from "@/lib/plans";
+import { PLANO_EDITORA_PREMIUM, descontoImpressaoPercentual } from "@/lib/plans";
 
 const sidebarBtn = (active: boolean): React.CSSProperties => ({
   display: "flex",
@@ -203,7 +203,7 @@ export default function PainelApp({
           {view === "dash" && !menuEditora && <DashboardView author={author} onNavigate={setView} maxVisualizacoesGlobal={maxVisualizacoesGlobal} />}
           {view === "perfil" && <PerfilView author={author} />}
           {view === "livros" && <LivrosView author={author} />}
-          {view === "imprimir" && <ImprimirView authorId={author.id} pedidos={pedidosImpressao} kitsPendentes={kitsPendentes}nomeInicial={author.nome ?? ""} emailInicial={author.email ?? ""} />}
+          {view === "imprimir" && <ImprimirView descontoPercentual={descontoImpressaoPercentual(author.plano, author.status)} authorId={author.id} pedidos={pedidosImpressao} kitsPendentes={kitsPendentes}nomeInicial={author.nome ?? ""} emailInicial={author.email ?? ""} />}
           {view === "pedidos" && <PedidosView author={author} />}
           {view === "eventos" && <EventosView author={author} />}
           {view === "bienal" && (bienalNacional ? <BienalNacionalView dados={bienalNacional} /> : <BienalView plano={author.plano} bienal={bienal} />)}

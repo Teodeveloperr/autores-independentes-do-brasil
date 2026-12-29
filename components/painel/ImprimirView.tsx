@@ -39,7 +39,7 @@ import {
   validarEspecificacoes,
   type EspecificacoesImpressao,
 } from "@/lib/impressao";
-import { ajustarEscolhas, calcularPrecoImpressao, capaCompativel, ehCapaDura, encadernacaoDisponivel, formatarReais, mioloPapelCompativel } from "@/lib/precoImpressao";
+import { ajustarEscolhas, calcularPrecoImpressao, descontoImpressaoCentavos, capaCompativel, ehCapaDura, encadernacaoDisponivel, formatarReais, mioloPapelCompativel } from "@/lib/precoImpressao";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import type { PedidoImpressaoResumo } from "./types";
 import { reiniciarTurnstile } from "@/lib/turnstileCliente";
@@ -143,6 +143,7 @@ async function abrirPdf(arquivo: File): Promise<ArquivoPdf> {
 
 export default function ImprimirView({
   authorId = "",
+  descontoPercentual = 0,
   pedidos = [],
   nomeInicial = "",
   emailInicial = "",
@@ -155,6 +156,8 @@ export default function ImprimirView({
   /** Kits da Bienal que este autor comprou e ainda não enviou o livro (aviso no topo do painel). */
   kitsPendentes?: Array<{ token: string; nome: string; numero: number }>;
   authorId?: string;
+  /** Desconto (%) de quem tem assinatura paga, sobre o valor dos livros. O servidor recalcula pelo plano. */
+  descontoPercentual?: number;
   pedidos?: PedidoImpressaoResumo[];
   nomeInicial?: string;
   emailInicial?: string;
@@ -424,6 +427,8 @@ export default function ImprimirView({
   // Valor estimado, calculado com a tabela da gráfica. No kit a impressão já está paga, então não aparece.
   const preco = kit ? null : calcularPrecoImpressao(e);
   const opcaoFrete = frete.opcoes.find((o) => o.id === frete.escolhido);
+  const descontoCentavos = preco?.ok ? descontoImpressaoCentavos(preco.totalCentavos, descontoPercentual) : 0;
+  const livrosCentavos = preco?.ok ? preco.totalCentavos - descontoCentavos : 0;
 
   const blocoResumo = (
     <div style={card}>
@@ -443,11 +448,17 @@ export default function ImprimirView({
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "12px" }}>
                 <span style={{ fontSize: "13px", color: "#555" }}>Total</span>
-                <strong style={{ fontSize: "24px", color: "#002776" }}>{formatarReais(preco.totalCentavos)}</strong>
+                <strong style={{ fontSize: "24px", color: "#002776" }}>{formatarReais(livrosCentavos)}</strong>
               </div>
+              {descontoCentavos > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "12px", color: "#0a6130", marginTop: "2px" }}>
+                  <span>Desconto de assinante ({descontoPercentual}%): de {formatarReais(preco.totalCentavos)}</span>
+                  <span style={{ fontWeight: 600 }}>-{formatarReais(descontoCentavos)}</span>
+                </div>
+              )}
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", fontSize: "13px", color: "#555", marginTop: "2px" }}>
                 <span>Por exemplar</span>
-                <span style={{ fontWeight: 600, color: "#262626" }}>{formatarReais(preco.porExemplarCentavos)}</span>
+                <span style={{ fontWeight: 600, color: "#262626" }}>{formatarReais(descontoCentavos > 0 ? Math.round(livrosCentavos / Math.max(1, Number(e.tiragem))) : preco.porExemplarCentavos)}</span>
               </div>
               <dl style={{ margin: "12px 0 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 12px", fontSize: "12px", color: "#555" }}>
                 {preco.linhas.map((l) => (
@@ -502,11 +513,11 @@ export default function ImprimirView({
           {opcaoFrete && preco?.ok && (
             <div style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px solid #E5E5E5", display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 12px", fontSize: "13px", color: "#555" }}>
               <span>Livros</span>
-              <span style={{ textAlign: "right" }}>{formatarReais(preco.totalCentavos)}</span>
+              <span style={{ textAlign: "right" }}>{formatarReais(livrosCentavos)}</span>
               <span>Frete ({opcaoFrete.nome})</span>
               <span style={{ textAlign: "right" }}>{formatarReais(opcaoFrete.centavos)}</span>
               <strong style={{ color: "#002776", fontSize: "14px" }}>Total com frete</strong>
-              <strong style={{ color: "#002776", fontSize: "20px", textAlign: "right" }}>{formatarReais(preco.totalCentavos + opcaoFrete.centavos)}</strong>
+              <strong style={{ color: "#002776", fontSize: "20px", textAlign: "right" }}>{formatarReais(livrosCentavos + opcaoFrete.centavos)}</strong>
             </div>
           )}
           <p style={{ margin: "8px 0 0", fontSize: "11px", color: "#666", lineHeight: 1.5 }}>
@@ -541,7 +552,7 @@ export default function ImprimirView({
               <label htmlFor="parcelas-pagamento" style={{ ...rotulo, fontSize: "12px" }}>Parcelas (sem juros)</label>
               <select id="parcelas-pagamento" value={parcelas} onChange={(ev) => setParcelas(Number(ev.target.value))} style={{ ...campo, padding: "10px", maxWidth: "260px" }}>
                 {Array.from({ length: IMPRESSAO_PARCELAS_MAX }, (_, n) => n + 1).map((n) => (
-                  <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x${opcaoFrete && preco?.ok ? ` de ${formatarReais(Math.round((preco.totalCentavos + opcaoFrete.centavos) / n))}` : ""}`}</option>
+                  <option key={n} value={n}>{n === 1 ? "À vista" : `${n}x${opcaoFrete && preco?.ok ? ` de ${formatarReais(Math.round((livrosCentavos + opcaoFrete.centavos) / n))}` : ""}`}</option>
                 ))}
               </select>
             </div>

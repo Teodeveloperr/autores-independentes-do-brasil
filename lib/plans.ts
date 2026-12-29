@@ -39,6 +39,15 @@ export function limiteAutoresEditora(plano: string): number {
 
 export const TODOS_PLANOS = ["Iniciante", "Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL, ...PLANOS_EDITORA];
 
+/** Desconto na impressão de livros para quem tem assinatura paga ativa (qualquer plano, do mais barato ao mais caro). */
+export const DESCONTO_IMPRESSAO_ASSINANTE_PERCENTUAL = 10;
+
+/** Plano pago = qualquer plano de TODOS_PLANOS que não seja o Iniciante (o "Autor de Editora" não é plano: não tem login). */
+export function descontoImpressaoPercentual(plano: string | null | undefined, status: string | null | undefined): number {
+  if (!plano || plano === "Iniciante" || status !== "ativo") return 0;
+  return TODOS_PLANOS.includes(plano) ? DESCONTO_IMPRESSAO_ASSINANTE_PERCENTUAL : 0;
+}
+
 export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
 
 /** O plano é Premium+ (antigo) ou Premium+ Nacional: mesmos benefícios de visibilidade, grupo e comissão. */

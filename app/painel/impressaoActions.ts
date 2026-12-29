@@ -25,7 +25,8 @@ import {
   validarEspecificacoes,
   type EspecificacoesImpressao,
 } from "@/lib/impressao";
-import { calcularPrecoImpressao } from "@/lib/precoImpressao";
+import { calcularPrecoImpressao, descontoImpressaoCentavos } from "@/lib/precoImpressao";
+import { descontoImpressaoPercentual } from "@/lib/plans";
 import { PASTA_PUBLICA, criarSessaoEnvioPublico, sessaoEnvioPublicoValida, type SessaoEnvioPublico } from "@/lib/impressaoPublico";
 import { ESPECIFICACOES_FIXAS_KIT, kitPorId } from "@/lib/kits";
 import { emailSchema } from "@/lib/validation";
@@ -143,7 +144,13 @@ async function registrarPedido(
     // Cartão em até 3x sem juros; Pix é sempre à vista.
     const parcelas = pagamento.forma === "cartao" ? Number(pagamento.parcelas ?? 1) : 1;
     if (!Number.isInteger(parcelas) || parcelas < 1 || parcelas > IMPRESSAO_PARCELAS_MAX) return { error: `Escolha de 1 a ${IMPRESSAO_PARCELAS_MAX} parcelas no cartão.` };
-    cobranca = { documento, forma: pagamento.forma, parcelas, total: preco.totalCentavos + frete, tokenPagina: crypto.randomBytes(24).toString("base64url") };
+    // Autor logado com assinatura paga: desconto sobre o valor dos livros (calculado aqui, pelo plano no banco; o frete não entra).
+    let desconto = 0;
+    if (remetente.authorId) {
+      const dono = await prisma.author.findUnique({ where: { id: remetente.authorId }, select: { plano: true, status: true } });
+      desconto = descontoImpressaoCentavos(preco.totalCentavos, descontoImpressaoPercentual(dono?.plano, dono?.status));
+    }
+    cobranca = { documento, forma: pagamento.forma, parcelas, total: preco.totalCentavos - desconto + frete, tokenPagina: crypto.randomBytes(24).toString("base64url") };
   }
 
   const token = crypto.randomBytes(32).toString("hex");
