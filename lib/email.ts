@@ -777,6 +777,30 @@ export async function sendOrcamentoImpressaoEquipeEmail(info: OrcamentoImpressao
   });
 }
 
+/** Dúvida enviada pelo formulário da página de impressão: vai para o comercial; responder a este e-mail fala direto com quem escreveu. */
+export async function sendDuvidaImpressaoEmail(info: { nome: string; email: string; whatsapp: string; duvida: string }) {
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  await enviarEOuFalhar({
+    from: EMAIL_FROM,
+    to: process.env.EMAIL_COMERCIAL || "comercial@autoresdobrasil.com.br",
+    replyTo: info.email,
+    subject: `[Impressão] Dúvida de ${info.nome}`.slice(0, 200),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; color: #262626;">
+        <h2 style="color: #002776;">Dúvida sobre impressão de livros</h2>
+        ${tabelaEspecificacoes([
+          ["Nome", info.nome],
+          ["E-mail", info.email],
+          ["WhatsApp", info.whatsapp],
+        ])}
+        <h3 style="color: #002776; margin-top: 24px;">Dúvida</h3>
+        <p style="font-size: 15px; line-height: 1.6; white-space: pre-wrap;">${esc(info.duvida)}</p>
+        <p style="font-size: 13px; color: #666; margin-top: 16px;">Responder a este e-mail fala direto com quem escreveu.</p>
+      </div>
+    `,
+  });
+}
+
 /** Confirmação para quem pediu o orçamento por e-mail. */
 export async function sendOrcamentoImpressaoAutorEmail(to: string, info: Pick<OrcamentoImpressaoEmailInfo, "nome" | "projeto" | "especificacoes" | "preco">) {
   await resend.emails.send({

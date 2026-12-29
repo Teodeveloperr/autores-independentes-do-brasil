@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import {
   sendKitLinkImpressaoEmail,
   sendOrcamentoImpressaoAutorEmail,
+  sendDuvidaImpressaoEmail,
   sendOrcamentoImpressaoEquipeEmail,
   sendPedidoImpressaoAutorEmail,
   sendPedidoImpressaoEquipeEmail,
@@ -353,6 +354,43 @@ export async function cotarFreteImpressao(especificacoes: EspecificacoesImpressa
  * "Receber esse orçamento em meu e-mail": o autor informa os contatos e a equipe recebe a
  * configuração que ele montou na tela, sem arquivos e sem criar pedido.
  */
+/**
+ * Formulário "Ficou com dúvidas?" da página de impressão: manda a pergunta para o comercial. Atende o autor logado e quem não
+ * tem conta (este passa pelo anti-robô); há limite por pessoa para ninguém lotar a caixa.
+ */
+export async function enviarDuvidaImpressao(
+  contato: { nome: string; email: string; whatsapp: string; duvida: string },
+  turnstileToken?: string | null
+): Promise<{ error?: string; ok?: boolean }> {
+  const author = await getCurrentAuthor();
+
+  const nome = String(contato.nome ?? "").trim();
+  const email = String(contato.email ?? "").trim();
+  const whatsapp = String(contato.whatsapp ?? "").trim();
+  const duvida = String(contato.duvida ?? "").trim();
+  if (nome.length < 2 || nome.length > 120) return { error: "Informe o seu nome." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return { error: "Informe um e-mail válido." };
+  const digitos = whatsapp.replace(/\D/g, "");
+  if (digitos.length < 10 || digitos.length > 13 || whatsapp.length > 30) return { error: "Informe um WhatsApp com DDD." };
+  if (duvida.length < 5) return { error: "Escreva a sua dúvida." };
+  if (duvida.length > 2000) return { error: "A dúvida passa de 2000 caracteres. Resuma um pouco." };
+
+  if (!author && !(await verificarTurnstile(turnstileToken ?? null))) {
+    return { error: "Não conseguimos confirmar que você não é um robô. Recarregue a página e tente de novo." };
+  }
+  const chaveLimite = author ? `impressao-duvida:${author.id}` : `impressao-duvida-ip:${await getClientIp()}`;
+  const permitido = (await checkRateLimit(chaveLimite, 5, 60)) && (await checkRateLimit(`impressao-duvida-email:${email.toLowerCase()}`, 5, 24 * 60));
+  if (!permitido) return { error: "Muitas mensagens em pouco tempo. Aguarde um pouco e tente de novo." };
+
+  try {
+    await sendDuvidaImpressaoEmail({ nome, email, whatsapp, duvida });
+  } catch (err) {
+    console.error("[impressao] Falha ao enviar a dúvida:", err);
+    return { error: "Não foi possível enviar agora. Tente de novo em instantes." };
+  }
+  return { ok: true };
+}
+
 export async function solicitarOrcamentoImpressao(
   contato: { nome: string; email: string; telefone: string; projeto: string },
   especificacoes: Partial<EspecificacoesImpressao>,

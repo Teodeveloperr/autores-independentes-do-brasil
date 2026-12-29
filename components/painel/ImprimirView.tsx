@@ -10,6 +10,7 @@ import {
   iniciarEnvioImpressaoKit,
   iniciarEnvioImpressaoPublico,
   solicitarOrcamentoImpressao,
+  enviarDuvidaImpressao,
   cotarFreteImpressao,
 } from "@/app/painel/impressaoActions";
 import type { OpcaoFrete } from "@/lib/melhorEnvio";
@@ -169,6 +170,11 @@ export default function ImprimirView({
   const [orcErro, setOrcErro] = useState("");
   const [orcEnviando, setOrcEnviando] = useState(false);
   const [orcOk, setOrcOk] = useState(false);
+  const [aba, setAba] = useState<string>("titulo");
+  const [duv, setDuv] = useState({ nome: nomeInicial, email: emailInicial, whatsapp: "", duvida: "" });
+  const [duvErro, setDuvErro] = useState("");
+  const [duvEnviando, setDuvEnviando] = useState(false);
+  const [duvOk, setDuvOk] = useState(false);
   const [e, setE] = useState<EspecificacoesImpressao>(kit ? { ...ESPECIFICACOES_PADRAO, ...ESPECIFICACOES_FIXAS_KIT, tiragem: kit.copias } : ESPECIFICACOES_PADRAO);
   const [capa, setCapa] = useState<ArquivoPdf | null>(null);
   const [miolo, setMiolo] = useState<ArquivoPdf | null>(null);
@@ -353,6 +359,26 @@ export default function ImprimirView({
     }
   }
 
+  async function mandarDuvida(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (duvEnviando) return;
+    setDuvErro("");
+    setDuvEnviando(true);
+    try {
+      const token = new FormData(ev.currentTarget as HTMLFormElement).get("cf-turnstile-response");
+      const r = await enviarDuvidaImpressao(duv, typeof token === "string" ? token : null);
+      if (r.error) {
+        setDuvErro(r.error);
+        reiniciarTurnstile();
+      } else setDuvOk(true);
+    } catch (err) {
+      console.error(err);
+      setDuvErro("Não foi possível enviar agora. Confira a conexão e tente de novo.");
+    } finally {
+      setDuvEnviando(false);
+    }
+  }
+
   async function pedirOrcamento(ev: React.FormEvent) {
     ev.preventDefault();
     if (orcEnviando) return;
@@ -373,6 +399,14 @@ export default function ImprimirView({
       setOrcEnviando(false);
     }
   }
+
+  // Etapas do formulário, em abas: no kit o formato e as especificações já vêm definidos.
+  const abas: Array<[string, string]> = kit
+    ? [["titulo", "Título"], ["kit", "Seu kit"], ["arquivos", "Arquivos"]]
+    : [["titulo", "Título"], ["formato", "Formato"], ["specs", "Especificações"], ["arquivos", "Arquivos"]];
+  const abaAtual = abas.some(([id]) => id === aba) ? aba : "titulo";
+  const indiceAba = abas.findIndex(([id]) => id === abaAtual);
+  const oculta = (id: string): React.CSSProperties => (abaAtual === id ? {} : { display: "none" });
 
   const resumo: Array<[string, string]> = [
     ["Título", e.titulo.trim() || "A definir"],
@@ -649,14 +683,40 @@ export default function ImprimirView({
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "20px", alignItems: "flex-start" }}>
         <div style={{ flex: "999 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: "16px" }}>
-          <section style={card}>
+          <div role="tablist" aria-label="Etapas do pedido" style={{ display: "flex", flexWrap: "wrap", gap: "6px", background: "white", borderRadius: "10px", padding: "8px" }}>
+            {abas.map(([id, nome], i) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={abaAtual === id}
+                onClick={() => setAba(id)}
+                style={{
+                  flex: "1 1 120px",
+                  minHeight: "44px",
+                  padding: "0 12px",
+                  borderRadius: "6px",
+                  border: "none",
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  background: abaAtual === id ? "#002776" : "#F0F2F7",
+                  color: abaAtual === id ? "white" : "#002776",
+                  cursor: "pointer",
+                }}
+              >
+                {i + 1}. {nome}
+              </button>
+            ))}
+          </div>
+
+          <section style={{ ...card, ...oculta("titulo") }}>
             <h2 style={h2}>1. Título do livro</h2>
             <label htmlFor="imp-titulo" style={rotulo}>Título</label>
             <input id="imp-titulo" type="text" maxLength={200} value={e.titulo} onChange={(ev) => mudar("titulo", ev.target.value)} placeholder="Digite o título do seu livro" style={campo} />
           </section>
 
           {!kit && (
-          <section style={card}>
+          <section style={{ ...card, ...oculta("formato") }}>
             <h2 style={{ ...h2, marginBottom: "4px" }}>2. Formato</h2>
             <p style={{ margin: "0 0 14px", fontSize: "13px", color: "#555" }}>Largura x altura do livro fechado, em centímetros.</p>
             <Opcoes lista={FORMATOS} valor={e.formato} onChange={(v) => mudarComAjuste("formato", v)} colunas={104} />
@@ -664,7 +724,7 @@ export default function ImprimirView({
           )}
 
           {!kit && (
-          <section style={{ ...card, display: "flex", flexDirection: "column", gap: "22px" }}>
+          <section style={{ ...card, display: "flex", flexDirection: "column", gap: "22px", ...oculta("specs") }}>
             <h2 style={{ ...h2, margin: 0 }}>3. Especificações</h2>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "14px" }}>
@@ -724,7 +784,7 @@ export default function ImprimirView({
           )}
 
           {kit && (
-            <section style={{ ...card, display: "flex", flexDirection: "column", gap: "18px" }}>
+            <section style={{ ...card, display: "flex", flexDirection: "column", gap: "18px", ...oculta("kit") }}>
               <div>
                 <h2 style={{ ...h2, marginBottom: "4px" }}>2. Seu {kit.nome} já define a impressão</h2>
                 <p style={{ margin: 0, fontSize: "13px", color: "#555" }}>Estas características estão incluídas no kit e não podem ser alteradas. Falta só informar o ISBN e enviar os arquivos.</p>
@@ -742,9 +802,9 @@ export default function ImprimirView({
             </section>
           )}
 
-          <section style={{ ...card, display: "flex", flexDirection: "column", gap: "14px" }}>
+          <section style={{ ...card, display: "flex", flexDirection: "column", gap: "14px", ...oculta("arquivos") }}>
             <div>
-              <h2 style={{ ...h2, marginBottom: "4px" }}>4. Envie seus arquivos</h2>
+              <h2 style={{ ...h2, marginBottom: "4px" }}>{kit ? "3" : "4"}. Envie seus arquivos</h2>
               <p style={{ margin: 0, fontSize: "13px", color: "#555" }}>Capa e miolo em PDF, fechados para impressão. Capa até 100 MB e miolo até 200 MB.</p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
@@ -780,6 +840,15 @@ export default function ImprimirView({
             </div>
             <p style={{ margin: 0, fontSize: "12px", color: "#555" }}>{kit ? "Nada é cobrado agora: o orçamento chega por e-mail." : "O pagamento é feito em seguida, na página segura da Asaas."}</p>
           </section>
+
+          {indiceAba < abas.length - 1 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "space-between" }}>
+              {indiceAba > 0 ? (
+                <button type="button" onClick={() => setAba(abas[indiceAba - 1][0])} style={botaoBorda}>← Voltar</button>
+              ) : <span />}
+              <button type="button" onClick={() => setAba(abas[indiceAba + 1][0])} style={botaoVerde}>Próximo: {abas[indiceAba + 1][1]} →</button>
+            </div>
+          )}
         </div>
 
         <aside style={{ flex: "1 1 280px", minWidth: 0, display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -885,6 +954,48 @@ export default function ImprimirView({
         )}
       </section>
       )}
+
+      <section style={card}>
+        <h2 style={{ ...h2, marginBottom: "4px" }}>Ficou com dúvidas?</h2>
+        <p style={{ margin: "0 0 16px", fontSize: "13px", color: "#555" }}>
+          Escreva a sua pergunta e a nossa equipe comercial responde por e-mail ou WhatsApp.
+        </p>
+        {duvOk ? (
+          <div role="status" style={{ background: "#E8F5EC", color: "#0B5D2A", padding: "14px 16px", borderRadius: "8px", fontSize: "14px", lineHeight: 1.6 }}>
+            <strong>Dúvida enviada.</strong> Responderemos o quanto antes.
+          </div>
+        ) : (
+          <form onSubmit={mandarDuvida} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
+              <div>
+                <label htmlFor="duv-nome" style={rotulo}>Nome</label>
+                <input id="duv-nome" type="text" autoComplete="name" required maxLength={120} value={duv.nome} onChange={(ev) => { setDuv({ ...duv, nome: ev.target.value }); setDuvErro(""); }} style={campo} />
+              </div>
+              <div>
+                <label htmlFor="duv-email" style={rotulo}>E-mail</label>
+                <input id="duv-email" type="email" autoComplete="email" required maxLength={200} value={duv.email} onChange={(ev) => { setDuv({ ...duv, email: ev.target.value }); setDuvErro(""); }} style={campo} />
+              </div>
+              <div>
+                <label htmlFor="duv-whatsapp" style={rotulo}>WhatsApp</label>
+                <input id="duv-whatsapp" type="tel" autoComplete="tel" inputMode="tel" required maxLength={30} value={duv.whatsapp} onChange={(ev) => { setDuv({ ...duv, whatsapp: ev.target.value }); setDuvErro(""); }} placeholder="(00) 00000-0000" style={campo} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="duv-duvida" style={rotulo}>Sua dúvida</label>
+              <textarea id="duv-duvida" required rows={5} maxLength={2000} value={duv.duvida} onChange={(ev) => { setDuv({ ...duv, duvida: ev.target.value }); setDuvErro(""); }} style={{ ...campo, resize: "vertical", fontFamily: "inherit" }} />
+            </div>
+            {publico && <TurnstileWidget />}
+            {duvErro && (
+              <div role="alert" style={{ background: "#FDEDEC", color: "#A93226", padding: "12px 16px", borderRadius: "8px", fontSize: "13px" }}>{duvErro}</div>
+            )}
+            <div>
+              <button type="submit" disabled={duvEnviando} style={{ ...botaoVerde, opacity: duvEnviando ? 0.6 : 1 }}>
+                {duvEnviando ? "Enviando..." : "Enviar dúvida"}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
     </div>
   );
 }
