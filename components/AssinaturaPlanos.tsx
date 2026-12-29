@@ -11,10 +11,10 @@ import AssinaturaPremiumPopup from "./AssinaturaPremiumPopup";
 
 import { brlMilhar as brl } from "@/lib/format";
 
-const CICLOS: { id: CicloAssinatura; label: string }[] = [
-  { id: "mensal", label: "Mensal" },
-  { id: "semestral", label: "Semestral (-10%)" },
-  { id: "anual", label: "Anual (menor preço)" },
+type AbaPlanos = "autores" | "editoras";
+const ABAS: { id: AbaPlanos; label: string }[] = [
+  { id: "autores", label: "Planos autores" },
+  { id: "editoras", label: "Planos editoras" },
 ];
 
 const DIAS_AVISO_RENOVACAO_PARCELADO = 15;
@@ -369,20 +369,21 @@ export default function AssinaturaPlanos({
   cta: string;
   planoParceladoAte?: Date | null;
 }) {
-  const [ciclo, setCiclo] = useState<CicloAssinatura>("mensal");
+  const [aba, setAba] = useState<AbaPlanos>("autores");
+  const ciclo: CicloAssinatura = "mensal";
 
   return (
     <>
       <AssinaturaPremiumPopup planoAtual={planoAtual} isLoggedIn={isLoggedIn} />
       <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginBottom: "32px" }}>
-        {CICLOS.map((c) => (
+        {ABAS.map((c) => (
           <button
             key={c.id}
-            onClick={() => setCiclo(c.id)}
+            onClick={() => setAba(c.id)}
             className="pulse-btn"
             style={{
-              background: ciclo === c.id ? "#FFDF00" : "rgba(255,255,255,0.1)",
-              color: ciclo === c.id ? "#002776" : "white",
+              background: aba === c.id ? "#FFDF00" : "rgba(255,255,255,0.1)",
+              color: aba === c.id ? "#002776" : "white",
               border: "none",
               padding: "10px 18px",
               borderRadius: "20px",
@@ -394,7 +395,13 @@ export default function AssinaturaPlanos({
           </button>
         ))}
       </div>
-      <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "20px", maxWidth: "1360px", margin: "0 auto", alignItems: "start" }}>
+      {aba === "editoras" && (
+        <div style={{ maxWidth: "640px", margin: "0 auto", background: "white", color: "#262626", borderRadius: "8px", padding: "32px", textAlign: "center" }}>
+          <div style={{ fontWeight: 700, fontSize: "18px", color: "#002776", marginBottom: "8px" }}>Planos para editoras</div>
+          <p style={{ fontSize: "14px", color: "#666", margin: 0 }}>Em breve, planos pensados para editoras. Volte em breve para conhecer.</p>
+        </div>
+      )}
+      <div className="responsive-grid" style={{ display: aba === "autores" ? "grid" : "none", gridTemplateColumns: "repeat(4, 1fr)", gap: "20px", maxWidth: "1360px", margin: "0 auto", alignItems: "start" }}>
         <div style={{ background: "white", color: "#262626", borderRadius: "8px", padding: "32px", display: "flex", flexDirection: "column", gap: "20px" }}>
           <div>
             <div style={{ fontWeight: 700, fontSize: "18px", marginBottom: "8px" }}>Iniciante</div>
