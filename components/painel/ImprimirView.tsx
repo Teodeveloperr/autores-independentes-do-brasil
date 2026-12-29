@@ -171,6 +171,9 @@ export default function ImprimirView({
   const [orcEnviando, setOrcEnviando] = useState(false);
   const [orcOk, setOrcOk] = useState(false);
   const [aba, setAba] = useState<string>("titulo");
+  // Campos que a pessoa já escolheu: o resumo do pedido começa em branco e vai se preenchendo com eles.
+  const [escolhidos, setEscolhidos] = useState<Set<string>>(new Set());
+  const marcar = (...chaves: string[]) => setEscolhidos((atual) => new Set([...atual, ...chaves]));
   const [duv, setDuv] = useState({ nome: nomeInicial, email: emailInicial, whatsapp: "", duvida: "" });
   const [duvErro, setDuvErro] = useState("");
   const [duvEnviando, setDuvEnviando] = useState(false);
@@ -211,13 +214,17 @@ export default function ImprimirView({
 
   const mudar = <K extends keyof EspecificacoesImpressao>(chave: K, valor: EspecificacoesImpressao[K]) => {
     setE((atual) => ({ ...atual, [chave]: valor }));
+    marcar(chave);
     setErro("");
   };
 
   // Formato, cor do miolo e encadernação dependem uns dos outros (a gráfica só oferece algumas
   // combinações): ao trocar um deles, as escolhas que deixaram de valer voltam para uma opção válida.
   const mudarComAjuste = (chave: "formato" | "mioloCor" | "encadernacao", valor: string) => {
-    setE((atual) => ajustarEscolhas({ ...atual, [chave]: valor }));
+    const novo = ajustarEscolhas({ ...e, [chave]: valor });
+    // Marca também o que a regra de compatibilidade trocou sozinha, para o resumo mostrar o valor real.
+    marcar(chave, ...(Object.keys(novo) as Array<keyof EspecificacoesImpressao>).filter((k) => novo[k] !== e[k]));
+    setE(novo);
     setErro("");
   };
 
@@ -347,6 +354,7 @@ export default function ImprimirView({
       setCapa(null);
       setMiolo(null);
       setE(ESPECIFICACOES_PADRAO);
+      setEscolhidos(new Set());
       setAceite(false);
       setPasta(pastaAleatoria());
       window.scrollTo({ top: 0 });
@@ -408,17 +416,20 @@ export default function ImprimirView({
   const indiceAba = abas.findIndex(([id]) => id === abaAtual);
   const oculta = (id: string): React.CSSProperties => (abaAtual === id ? {} : { display: "none" });
 
+  // Em branco ("—") até a pessoa escolher; no kit tudo já vem definido, então aparece completo.
+  const VAZIO = "—";
+  const ja = (...chaves: string[]) => kit || chaves.some((c) => escolhidos.has(c));
   const resumo: Array<[string, string]> = [
-    ["Título", e.titulo.trim() || "A definir"],
-    ["Formato", e.formato],
-    ["Páginas", e.paginas > 0 ? String(e.paginas) : "A definir"],
-    ["Tiragem", e.tiragem > 0 ? `${e.tiragem} exemplares` : "A definir"],
-    ["ISBN", e.temIsbn ? (e.isbn.trim() ? isbnLegivel(e.isbn) : "A informar") : "Não tem"],
-    ["Miolo", `${e.mioloCor}, ${e.mioloPapel}`],
-    ["Encadernação", e.encadernacao],
-    ["Capa", ehCapaDura(e.encadernacao) ? e.capaPapel : `${e.capaPapel}, ${e.capaCor}`],
-    ["Laminação", `${e.laminacao} (incluída)`],
-    ["Orelhas", e.orelhas ? "Sim" : "Não"],
+    ["Título", e.titulo.trim() || VAZIO],
+    ["Formato", ja("formato") ? e.formato : VAZIO],
+    ["Páginas", e.paginas > 0 ? String(e.paginas) : VAZIO],
+    ["Tiragem", e.tiragem > 0 ? `${e.tiragem} exemplares` : VAZIO],
+    ["ISBN", e.temIsbn ? (e.isbn.trim() ? isbnLegivel(e.isbn) : ja("temIsbn") ? "A informar" : VAZIO) : "Não tem"],
+    ["Miolo", ja("mioloCor", "mioloPapel") ? `${e.mioloCor}, ${e.mioloPapel}` : VAZIO],
+    ["Encadernação", ja("encadernacao") ? e.encadernacao : VAZIO],
+    ["Capa", ja("capaPapel", "capaCor") ? (ehCapaDura(e.encadernacao) ? e.capaPapel : `${e.capaPapel}, ${e.capaCor}`) : VAZIO],
+    ["Laminação", ja("capaPapel", "capaCor") ? `${e.laminacao} (incluída)` : VAZIO],
+    ["Orelhas", ja("orelhas") ? (e.orelhas ? "Sim" : "Não") : VAZIO],
   ];
 
   // Campo do ISBN e das observações: usados na tela normal e na tela travada do kit.
@@ -426,7 +437,7 @@ export default function ImprimirView({
     <>
       <div>
         <div style={rotulo}>O livro tem ISBN?</div>
-        <Opcoes lista={["Sim", "Não"]} valor={e.temIsbn ? "Sim" : "Não"} onChange={(v) => setE((atual) => ({ ...atual, temIsbn: v === "Sim", isbn: v === "Sim" ? atual.isbn : "" }))} />
+        <Opcoes lista={["Sim", "Não"]} valor={e.temIsbn ? "Sim" : "Não"} onChange={(v) => { marcar("temIsbn"); setE((atual) => ({ ...atual, temIsbn: v === "Sim", isbn: v === "Sim" ? atual.isbn : "" })); }} />
       </div>
       {e.temIsbn && (
         <div style={{ gridColumn: "1 / -1" }}>
