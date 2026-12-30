@@ -48,7 +48,9 @@ export function descontoImpressaoPercentual(plano: string | null | undefined, st
   return TODOS_PLANOS.includes(plano) ? DESCONTO_IMPRESSAO_ASSINANTE_PERCENTUAL : 0;
 }
 
-export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL];
+// A Editora Premium vende os livros da própria editora (a venda cai na conta dela, que repassa aos autores por fora da plataforma).
+// A Editora Parceira e os autores cadastrados por editoras só divulgam.
+export const PLANOS_COM_VENDA = ["Autor Essencial", "Autor Premium", PLANO_PREMIUM_NACIONAL, "Autor Premium+", PLANO_PREMIUM_PLUS_NACIONAL, PLANO_EDITORA_PREMIUM];
 
 /** O plano é Premium+ (antigo) ou Premium+ Nacional: mesmos benefícios de visibilidade, grupo e comissão. */
 export function ehPremiumPlusOuNacional(plano: string) {
@@ -89,6 +91,7 @@ export const COMISSAO_PERCENTUAL: Record<string, number> = {
   [PLANO_PREMIUM_NACIONAL]: 10,
   "Autor Premium+": 10,
   [PLANO_PREMIUM_PLUS_NACIONAL]: 10,
+  [PLANO_EDITORA_PREMIUM]: 10,
 };
 
 /**
