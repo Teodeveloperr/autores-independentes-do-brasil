@@ -2,6 +2,11 @@
 
 const EXPRESSAO = /turnstile/i;
 
+/** Último código de erro que o widget da Cloudflare informou (ex.: 110200 = domínio não autorizado, 600010 = falha do desafio). */
+export function ultimoErroTurnstile(): string | null {
+  return (window as unknown as { __turnstileUltimoErro?: string }).__turnstileUltimoErro ?? null;
+}
+
 /**
  * Pede outro token ao widget depois de uma tentativa (o token vale uma única vez). Se o widget não existir (script
  * bloqueado por extensão, ainda carregando, widget já removido), a Cloudflare LANÇA um erro; aqui ele é engolido, para

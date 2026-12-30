@@ -35,7 +35,19 @@ export default function TurnstileWidget() {
       const t = api();
       if (t && caixaRef.current) {
         try {
-          widgetId = t.render(caixaRef.current, { sitekey: siteKey });
+          widgetId = t.render(caixaRef.current, {
+            sitekey: siteKey,
+            // Tenta de novo sozinho se o desafio falhar e guarda o código do erro, para aparecer na mensagem e ajudar a achar a causa.
+            retry: "auto",
+            "retry-interval": 4000,
+            callback: () => {
+              (window as unknown as { __turnstileUltimoErro?: string }).__turnstileUltimoErro = undefined;
+            },
+            "error-callback": (codigo: unknown) => {
+              (window as unknown as { __turnstileUltimoErro?: string }).__turnstileUltimoErro = String(codigo);
+              console.error("[turnstile] Erro do widget:", codigo);
+            },
+          });
         } catch (err) {
           console.error("[turnstile] Falha ao montar a verificação anti-robô:", err);
         }

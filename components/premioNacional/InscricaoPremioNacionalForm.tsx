@@ -5,7 +5,7 @@ import { upload } from "@vercel/blob/client";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { enviarInscricaoPremioNacional, iniciarEnvioPremioNacional } from "@/app/premio-nacional/actions";
 import { validarCpf } from "@/lib/cpf";
-import { MENSAGEM_VERIFICACAO_INDISPONIVEL, erroDoTurnstile, reiniciarTurnstile, aguardarTokenTurnstile } from "@/lib/turnstileCliente";
+import { MENSAGEM_VERIFICACAO_INDISPONIVEL, erroDoTurnstile, reiniciarTurnstile, aguardarTokenTurnstile, ultimoErroTurnstile } from "@/lib/turnstileCliente";
 import {
   PREMIO_NACIONAL_BIOGRAFIA,
   PREMIO_NACIONAL_CARACTERES_MAX,
@@ -287,6 +287,7 @@ export default function InscricaoPremioNacionalForm() {
       {erro === MENSAGEM_VERIFICACAO_INDISPONIVEL ? (
         <div role="alert" style={{ background: "#FDECEA", color: "#B71C1C", padding: "12px 14px", borderRadius: "6px", fontSize: "14px", lineHeight: 1.55 }}>
           <div>{erro}</div>
+          {ultimoErroTurnstile() && <div style={{ marginTop: "8px", fontSize: "12px", color: "#444" }}>Código técnico: {ultimoErroTurnstile()}</div>}
           <div style={{ marginTop: "10px", color: "#444" }}>
             Se não conseguir, fale com a organização pelo WhatsApp{" "}
             <a href={PREMIO_NACIONAL_WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" style={{ color: "#002776", fontWeight: 600, textDecoration: "underline" }}>{PREMIO_NACIONAL_WHATSAPP}</a>.
