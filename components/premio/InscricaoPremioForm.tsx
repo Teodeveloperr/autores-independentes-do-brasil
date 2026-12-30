@@ -5,7 +5,7 @@ import { upload } from "@vercel/blob/client";
 import TurnstileWidget from "@/components/TurnstileWidget";
 import { enviarInscricaoPremio, iniciarEnvioPremio } from "@/app/premio/actions";
 import { validarCpf } from "@/lib/cpf";
-import { MENSAGEM_VERIFICACAO_INDISPONIVEL, erroDoTurnstile, reiniciarTurnstile, tokenTurnstile } from "@/lib/turnstileCliente";
+import { MENSAGEM_VERIFICACAO_INDISPONIVEL, erroDoTurnstile, reiniciarTurnstile, aguardarTokenTurnstile } from "@/lib/turnstileCliente";
 import {
   PREMIO_ARQUIVOS,
   PREMIO_CATEGORIAS,
@@ -61,13 +61,13 @@ export default function InscricaoPremioForm() {
     setErro("");
 
     try {
-      // Sem o token do anti-robô o servidor recusaria o envio: avisa já, antes de subir arquivos grandes.
-      const token = tokenTurnstile();
+      // Sem o token do anti-robô o servidor recusaria o envio: espera o widget terminar (alguns segundos) e, se não vier, avisa antes de subir arquivos grandes.
+      setEnviando("Verificando...");
+      const token = TEM_ANTI_ROBO ? await aguardarTokenTurnstile() : null;
       if (TEM_ANTI_ROBO && !token) {
         setErro(MENSAGEM_VERIFICACAO_INDISPONIVEL);
         return;
       }
-      setEnviando("Verificando...");
       const inicio = await iniciarEnvioPremio(token);
       reiniciarTurnstile();
       if (inicio.error || !inicio.sessao) {

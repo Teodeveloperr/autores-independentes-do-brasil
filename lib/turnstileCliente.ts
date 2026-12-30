@@ -20,6 +20,20 @@ export function tokenTurnstile(): string | null {
   return document.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value || null;
 }
 
+/**
+ * Espera o widget entregar o token (a verificação invisível leva alguns segundos, mais em celular e rede lenta). Quem toca em
+ * "Enviar" logo ao chegar no último passo não deve levar erro por isso: aguarda até o limite e só então desiste (devolve null).
+ */
+export async function aguardarTokenTurnstile(limiteMs = 20000): Promise<string | null> {
+  const inicio = Date.now();
+  for (;;) {
+    const token = tokenTurnstile();
+    if (token) return token;
+    if (Date.now() - inicio >= limiteMs) return null;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
 /** true se o erro veio da biblioteca da Cloudflare (mensagem em inglês, sem utilidade para a pessoa). */
 export function erroDoTurnstile(err: unknown): boolean {
   return err instanceof Error && EXPRESSAO.test(err.message);
