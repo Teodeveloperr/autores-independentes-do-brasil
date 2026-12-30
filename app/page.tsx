@@ -16,7 +16,7 @@ import HomeDemoAnimado from "@/components/HomeDemoAnimado";
 import AutoresDestaqueCarousel from "@/components/AutoresDestaqueCarousel";
 import LivrosRecentesCarousel from "@/components/LivrosRecentesCarousel";
 import ContactForm from "@/components/ContactForm";
-import { EbookLeadPopup } from "@/components/blog/EbookLeadPopup";
+import { PremiosPopup } from "@/components/PremiosPopup";
 import { prisma } from "@/lib/db";
 import { PLANO_RANK, PLANOS_COM_DESTAQUE, temDestaque } from "@/lib/plans";
 import { LIVRO_VENDAVEL_WHERE } from "@/lib/ebook";
@@ -261,7 +261,8 @@ export default async function HomePage() {
       </div>
 
       <HomePremiumToast />
-      <EbookLeadPopup origem="home" />
+      {/* O pop-up do e-book gratuito (components/blog/EbookLeadPopup) foi trocado por este na home; para religá-lo, volte a usá-lo aqui. */}
+      <PremiosPopup />
       <PublicFooter showAdminLink mostrarCredito />
     </div>
   );
