@@ -99,7 +99,7 @@ export default async function LojaAutorPage({ params }: { params: Promise<{ id: 
                 authorId: author.id,
                 autorNome: author.nome,
               }))}
-              podeVender={podeVender}
+              podeVender={podeVender || deEditora}
               semPreco={deEditora}
             />
           )}

@@ -21,6 +21,8 @@ import { MESES_EVENTO } from "@/lib/painelOptions";
 import { textoSchema, intSchema, primeiroErroZod } from "@/lib/validation";
 import { validarImagemEnviada } from "@/lib/uploadValidation";
 import { garantirSlug } from "@/lib/autorSlug";
+import { centavosFromInput } from "@/lib/format";
+import { podeVenderLivros } from "@/lib/plans";
 
 type Resultado = { error?: string };
 
@@ -168,7 +170,10 @@ function inteiroPositivoOuNull(valor: FormDataEntryValue | null): number | null 
   return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
 }
 
-/** Cadastra um livro de divulgação: sem preço e sem estoque, nunca vai para o carrinho (o autor da editora não vende). */
+/**
+ * Cadastra um livro do autor da editora. Editora Parceira: só divulgação (sem preço nem estoque, nunca vai ao carrinho).
+ * Editora Premium: o livro tem preço e estoque e é vendido pela plataforma; a venda cai na conta da editora.
+ */
 export async function adicionarLivroAutorEditora(autorId: string, formData: FormData): Promise<Resultado> {
   const editora = await editoraLogada();
   if (!editora) return { error: MSG_SEM_PLANO };
@@ -191,6 +196,16 @@ export async function adicionarLivroAutorEditora(autorId: string, formData: Form
   if (editora.plano === PLANO_EDITORA_PREMIUM && (await contarLivrosDaEditora(editora.id)) >= LIVROS_MAX_EDITORA_PREMIUM) {
     return { error: MSG_LIMITE_LIVROS_EDITORA(LIVROS_MAX_EDITORA_PREMIUM) };
   }
+  // Só a Editora Premium vende: preço e quantidade em estoque são obrigatórios para ela e ignorados para a Parceira.
+  const vende = podeVenderLivros(editora.plano);
+  let precoCentavos = 0;
+  let estoque = 0;
+  if (vende) {
+    precoCentavos = Math.max(0, centavosFromInput(String(formData.get("preco") ?? "")));
+    estoque = Math.floor(Number(formData.get("estoque")));
+    if (precoCentavos < 100) return { error: "Informe o preço do livro (mínimo R$ 1,00)." };
+    if (!Number.isFinite(estoque) || estoque < 1 || estoque > 100000) return { error: "Informe a quantidade em estoque (de 1 a 100000)." };
+  }
   const total = await prisma.book.count({ where: { authorId: autor.id } });
   if (total >= LIVROS_MAX_AUTOR_EDITORA) return { error: `Cada autor aceita até ${LIVROS_MAX_AUTOR_EDITORA} livros.` };
 
@@ -200,8 +215,8 @@ export async function adicionarLivroAutorEditora(autorId: string, formData: Form
       titulo: parsed.data.titulo,
       genero: parsed.data.genero,
       descricao: parsed.data.descricao || null,
-      precoCentavos: 0,
-      estoque: 0,
+      precoCentavos,
+      estoque,
       formato: "fisico",
       capaUrl: capaUrl || null,
       capaLargura: capaUrl ? inteiroPositivoOuNull(formData.get("capaLargura")) : null,

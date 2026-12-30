@@ -3,7 +3,7 @@
 import { useState } from "react";
 import AddToCartButton from "@/components/AddToCartButton";
 import PrecoComDesconto from "@/components/PrecoComDesconto";
-import { podeVenderLivros, ehAutorDeEditora } from "@/lib/plans";
+import { livroPodeSerVendido, ehAutorDeEditora } from "@/lib/plans";
 import { precoComDescontoCentavos } from "@/lib/desconto";
 import { GENEROS } from "@/lib/genres";
 import { capaAspectRatio } from "@/lib/format";
@@ -191,7 +191,7 @@ export default function LivrosCatalogo({ books, generoInicial = "" }: { books: L
                 <div style={{ fontWeight: 600, marginBottom: "4px" }}>{b.titulo}</div>
                 <div style={{ fontSize: "13px", color: "#666", marginBottom: "8px" }}>{b.author.nome}{b.formato === "ebook" ? " · E-book" : ""}</div>
                 <div style={{ marginBottom: "12px" }}>
-                  {ehAutorDeEditora(b.author.plano) ? (
+                  {ehAutorDeEditora(b.author.plano) && !livroPodeSerVendido(b.author.plano, b.precoCentavos) ? (
                     <span style={{ fontSize: "12px", color: "#666" }}>Livro em divulgação</span>
                   ) : (
                     <PrecoComDesconto precoCentavos={b.precoCentavos} descontoPercentual={b.descontoPercentual} />
@@ -204,7 +204,7 @@ export default function LivrosCatalogo({ books, generoInicial = "" }: { books: L
                   >
                     Sinopse
                   </button>
-                  {podeVenderLivros(b.author.plano) ? (
+                  {livroPodeSerVendido(b.author.plano, b.precoCentavos) ? (
                     <AddToCartButton
                       book={{
                         bookId: b.id,

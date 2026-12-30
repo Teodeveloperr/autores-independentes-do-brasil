@@ -49,7 +49,7 @@ export default function LivrosGrid({ books, podeVender, semPreco = false }: { bo
             <div style={{ fontWeight: 600, fontSize: "13px", marginBottom: "4px" }}>{b.titulo}</div>
             <div style={{ fontSize: "12px", color: "#666", marginBottom: "8px" }}>{b.genero}{b.formato === "ebook" ? " · E-book" : ""}</div>
             <div style={{ marginBottom: "10px" }}>
-              {semPreco ? (
+              {semPreco && b.precoCentavos <= 0 ? (
                 <span style={{ fontSize: "12px", color: "#666" }}>Livro em divulgação (não está à venda)</span>
               ) : (
                 <PrecoComDesconto precoCentavos={b.precoCentavos} descontoPercentual={b.descontoPercentual} fontSize="14px" />
@@ -62,7 +62,7 @@ export default function LivrosGrid({ books, podeVender, semPreco = false }: { bo
               >
                 Sinopse
               </button>
-              {podeVender && (
+              {podeVender && !(semPreco && b.precoCentavos <= 0) && (
                 <AddToCartButton
                   book={{
                     bookId: b.id,

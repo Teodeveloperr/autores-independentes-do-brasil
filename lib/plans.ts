@@ -25,6 +25,14 @@ export const EVENTOS_MAX_AUTOR_EDITORA = 3;
 export const LIVROS_MAX_AUTOR_EDITORA = 10;
 
 /** Livro de autor cadastrado por editora: aparece na vitrine para divulgação, mas não é vendido pela plataforma. */
+/**
+ * O livro pode ir ao carrinho? Livro de autor comum: pelo plano do autor. Livro de autor cadastrado por editora (sem plano próprio):
+ * só se tiver preço, o que só a Editora Premium consegue cadastrar. O checkout confere o plano da editora no servidor.
+ */
+export function livroPodeSerVendido(plano: string, precoCentavos: number) {
+  return podeVenderLivros(plano) || (plano === PLANO_AUTOR_EDITORA && precoCentavos > 0);
+}
+
 export function ehAutorDeEditora(plano: string) {
   return plano === PLANO_AUTOR_EDITORA;
 }

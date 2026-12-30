@@ -34,12 +34,14 @@ export type AutorDaEditoraPainel = {
   href: string;
   fotos: Array<{ id: string; titulo: string; url: string }>;
   eventos: Array<{ id: string; nome: string; diaInicio: number; mes: string; ano: number; local: string }>;
-  livros: Array<{ id: string; titulo: string; genero: string; capaUrl: string | null }>;
+  livros: Array<{ id: string; titulo: string; genero: string; capaUrl: string | null; precoCentavos: number; estoque: number }>;
 };
 
 /** Painel da editora (plano Editora Parceira): os autores que ela cadastrou e os limites. */
 export type DadosEditoraPainel = {
   limiteAutores: number;
+  /** Editora Premium: pode pôr preço e estoque nos livros dos autores (a venda cai na conta da editora). */
+  vendeLivros: boolean;
   autores: AutorDaEditoraPainel[];
 };
 

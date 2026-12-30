@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useImageUpload } from "@/hooks/useImageUpload";
+import { brl } from "@/lib/format";
 import {
   criarAutorEditora,
   salvarAutorEditora,
@@ -100,7 +101,7 @@ function NovoAutor({ aoCriar }: { aoCriar: () => void }) {
   );
 }
 
-function AutorCard({ autor }: { autor: AutorDaEditoraPainel }) {
+function AutorCard({ autor, vendeLivros }: { autor: AutorDaEditoraPainel; vendeLivros: boolean }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -226,13 +227,13 @@ function AutorCard({ autor }: { autor: AutorDaEditoraPainel }) {
 
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ fontWeight: 700, color: "#002776" }}>Livros ({autor.livros.length}/{LIVROS_MAX_AUTOR_EDITORA})</div>
-            <p style={{ fontSize: "12px", color: "#666", margin: 0 }}>Os livros ficam na página do autor e na vitrine de Livros, só para divulgação: não têm preço e não são vendidos pela plataforma.</p>
+            <p style={{ fontSize: "12px", color: "#666", margin: 0 }}>{vendeLivros ? "Os livros ficam na página do autor e na vitrine de Livros e são vendidos pela plataforma. O pagamento cai na conta da editora (comissão de 10%), que repassa ao autor." : "Os livros ficam na página do autor e na vitrine de Livros, só para divulgação: não têm preço e não são vendidos pela plataforma."}</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: "10px" }}>
               {autor.livros.map((l) => (
                 <div key={l.id} style={{ border: "1px solid #EEE", borderRadius: "8px", overflow: "hidden" }}>
                   <div style={{ aspectRatio: "3/4", background: l.capaUrl ? `center / contain no-repeat url(${l.capaUrl}) #F6F6F6` : "#E0E0E0" }} />
                   <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "6px 8px" }}>
-                    <span style={{ flex: 1, fontSize: "11px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.titulo}</span>
+                    <span style={{ flex: 1, fontSize: "11px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.titulo}{vendeLivros ? ` · ${brl(l.precoCentavos)}` : ""}</span>
                     <button type="button" title="Remover livro" onClick={() => executar(() => removerLivroAutorEditora(autor.id, l.id))} style={{ color: "#C0392B", fontSize: "12px" }}>✕</button>
                   </div>
                 </div>
@@ -256,6 +257,12 @@ function AutorCard({ autor }: { autor: AutorDaEditoraPainel }) {
                   ))}
                 </select>
                 <textarea name="descricao" maxLength={3000} rows={3} placeholder="Sinopse (opcional)" style={{ ...input, resize: "vertical" }} />
+                {vendeLivros && (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                    <input name="preco" type="text" inputMode="decimal" required placeholder="Preço (ex.: 39,90)" style={input} />
+                    <input name="estoque" type="number" min={1} max={100000} required placeholder="Estoque (unidades)" style={input} />
+                  </div>
+                )}
                 <label
                   onDrop={capaLivro.onDrop}
                   onDragOver={capaLivro.onDragOver}
@@ -298,7 +305,7 @@ export default function EditoraAutoresView({ dados }: { dados: DadosEditoraPaine
     <div>
       <h2 style={{ fontSize: "22px", fontWeight: 700, color: "#002776", marginBottom: "8px" }}>Autores da editora</h2>
       <p style={{ fontSize: "14px", color: "#444", lineHeight: 1.6, marginBottom: "20px" }}>
-        Seu plano permite cadastrar até <strong>{dados.limiteAutores} autores</strong>. Cada um tem página própria no site, com foto, minibiografia, até {LIVROS_MAX_AUTOR_EDITORA} livros (só para divulgação), até {FOTOS_MAX_AUTOR_EDITORA} fotos na galeria e até {EVENTOS_MAX_AUTOR_EDITORA} eventos na agenda. Os autores da editora não vendem livros pela plataforma.
+        Seu plano permite cadastrar até <strong>{dados.limiteAutores} autores</strong>. Cada um tem página própria no site, com foto, minibiografia, até {LIVROS_MAX_AUTOR_EDITORA} livros ({dados.vendeLivros ? "vendidos pela plataforma, com o pagamento na conta da editora" : "só para divulgação"}), até {FOTOS_MAX_AUTOR_EDITORA} fotos na galeria e até {EVENTOS_MAX_AUTOR_EDITORA} eventos na agenda. {dados.vendeLivros ? "A venda cai na conta da editora, que repassa aos autores." : "Os autores da editora não vendem livros pela plataforma."}
         Você cadastrou {dados.autores.length} de {dados.limiteAutores}.
       </p>
       <div className="responsive-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1.6fr", gap: "20px", alignItems: "start" }}>
@@ -309,7 +316,7 @@ export default function EditoraAutoresView({ dados }: { dados: DadosEditoraPaine
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           {dados.autores.map((a) => (
-            <AutorCard key={a.id} autor={a} />
+            <AutorCard key={a.id} autor={a} vendeLivros={dados.vendeLivros} />
           ))}
           {dados.autores.length === 0 && <div style={{ ...card, textAlign: "center", color: "#666", fontSize: "14px" }}>Nenhum autor cadastrado ainda.</div>}
         </div>

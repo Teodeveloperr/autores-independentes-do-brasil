@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { criarOuBuscarCliente, criarCobranca } from "@/lib/asaas";
 import { validarCpf } from "@/lib/cpf";
-import { podeVenderLivros } from "@/lib/plans";
+import { vendedorDoLivro } from "@/lib/vendaEditora";
 import { precoComDescontoCentavos } from "@/lib/desconto";
 import { emailSchema } from "@/lib/validation";
 import { ehEbook } from "@/lib/ebook";
@@ -59,21 +59,31 @@ export async function calcularFreteCarrinho(items: CheckoutItem[], cepDestino: s
   if (cepLimpo.length !== 8 || items.length === 0) return [];
 
   // E-book não tem frete: só entram na conta os livros físicos (o formato vem do banco, nunca do cliente).
-  const livros = await prisma.book.findMany({ where: { id: { in: items.map((i) => i.bookId) } }, select: { id: true, formato: true } });
+  // O frete é por vendedor: os livros dos autores de uma editora entram na conta da editora.
+  const livros = await prisma.book.findMany({
+    where: { id: { in: items.map((i) => i.bookId) } },
+    select: { id: true, formato: true, author: { select: { id: true, nome: true, editoraId: true, editora: { select: { id: true, nome: true } } } } },
+  });
   const fisicos = items.filter((i) => !ehEbook(livros.find((l) => l.id === i.bookId)?.formato));
   if (fisicos.length === 0) return [];
 
-  const authorIds = [...new Set(fisicos.map((i) => i.authorId))];
-  const authors = await prisma.author.findMany({ where: { id: { in: authorIds } } });
+  const vendedorDoItem = (bookId: string) => {
+    const a = livros.find((l) => l.id === bookId)?.author;
+    return { id: a?.editora?.id ?? a?.id ?? "", nome: a?.editora?.nome ?? a?.nome ?? "" };
+  };
+  const vendedores = new Map<string, string>();
+  for (const i of fisicos) {
+    const v = vendedorDoItem(i.bookId);
+    if (v.id) vendedores.set(v.id, v.nome);
+  }
 
-  return authorIds.map((authorId) => {
-    const author = authors.find((a) => a.id === authorId);
+  return [...vendedores.entries()].map(([authorId, nome]) => {
     const quantidadeLivros = fisicos
-      .filter((i) => i.authorId === authorId)
+      .filter((i) => vendedorDoItem(i.bookId).id === authorId)
       .reduce((sum, i) => sum + Math.max(1, Math.floor(i.quantidade) || 1), 0);
     return {
       authorId,
-      autorNome: author?.nome ?? "",
+      autorNome: nome,
       disponivel: true,
       precoCentavos: calcularFreteCentavos(quantidadeLivros),
       servico: "Correios — Registro Módico",
@@ -112,7 +122,7 @@ export async function criarPedido(
   const bookIds = [...new Set(items.map((i) => i.bookId))];
   const books = await prisma.book.findMany({
     where: { id: { in: bookIds } },
-    include: { author: true },
+    include: { author: { include: { editora: true } } },
   });
 
   // O endereço só é exigido se houver pelo menos um livro físico no carrinho.
@@ -150,7 +160,8 @@ export async function criarPedido(
     const livro = books.find((b) => b.id === item.bookId);
     if (!livro || ehEbook(livro.formato)) continue;
     const quantidade = Math.max(1, Math.floor(item.quantidade) || 1);
-    quantidadePorAutor.set(livro.authorId, (quantidadePorAutor.get(livro.authorId) ?? 0) + quantidade);
+    const vendedorId = vendedorDoLivro(livro).id;
+    quantidadePorAutor.set(vendedorId, (quantidadePorAutor.get(vendedorId) ?? 0) + quantidade);
   }
 
   const idsJaMontados = new Set<string>();
@@ -161,7 +172,8 @@ export async function criarPedido(
       if (!book) {
         throw new Error("Um dos livros do carrinho não foi encontrado.");
       }
-      if (book.author.status !== "ativo" || !podeVenderLivros(book.author.plano)) {
+      const vendedor = vendedorDoLivro(book);
+      if (!vendedor.ok) {
         throw new Error(`"${book.titulo}" não está disponível para venda no momento.`);
       }
 
@@ -178,12 +190,12 @@ export async function criarPedido(
       const quantidade = ebook ? 1 : Math.max(1, Math.floor(item.quantidade) || 1);
       const precoUnitarioCentavos = precoComDescontoCentavos(book.precoCentavos, book.descontoPercentual);
 
-      const aplicarFrete = !ebook && !freteJaAplicado.has(book.authorId);
-      if (aplicarFrete) freteJaAplicado.add(book.authorId);
+      const aplicarFrete = !ebook && !freteJaAplicado.has(vendedor.id);
+      if (aplicarFrete) freteJaAplicado.add(vendedor.id);
 
       return [
         {
-          authorId: book.authorId,
+          authorId: vendedor.id,
           bookId: book.id,
           livro: book.titulo,
           formato: ebook ? "ebook" : "fisico",
@@ -201,7 +213,7 @@ export async function criarPedido(
           compradorUf: ebook ? null : endereco.uf.trim().toUpperCase(),
           quantidade,
           valorCentavos: precoUnitarioCentavos * quantidade,
-          freteCentavos: aplicarFrete ? calcularFreteCentavos(quantidadePorAutor.get(book.authorId) ?? quantidade) : null,
+          freteCentavos: aplicarFrete ? calcularFreteCentavos(quantidadePorAutor.get(vendedor.id) ?? quantidade) : null,
           freteServico: aplicarFrete ? "Correios — Registro Módico" : null,
           status: "Aguardando pagamento",
           grupoPedidoId,

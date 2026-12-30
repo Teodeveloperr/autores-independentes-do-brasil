@@ -10,7 +10,7 @@ import { perfilHref } from "@/lib/slug";
 import { PLANO_PREMIUM_PLUS, premiumPlusPodeEscolher } from "@/lib/contrato/config";
 import { carregarOcupacao, horariosDasReservas } from "@/lib/contrato/agenda";
 import { kitPorId } from "@/lib/kits";
-import { temBienalNacional, limiteAutoresEditora } from "@/lib/plans";
+import { temBienalNacional, limiteAutoresEditora, podeVenderLivros } from "@/lib/plans";
 import { carregarOcupacaoNacional, reservasNacionalDoAutor } from "@/lib/bienalNacionalAgenda";
 import { validadePlanoNacional } from "@/lib/bienalNacionalPlano";
 
@@ -101,11 +101,12 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         fotoUrl: true,
         fotos: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, url: true } },
         eventos: { orderBy: { createdAt: "desc" }, select: { id: true, nome: true, diaInicio: true, mes: true, ano: true, local: true } },
-        books: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, genero: true, capaUrl: true } },
+        books: { orderBy: { createdAt: "desc" }, select: { id: true, titulo: true, genero: true, capaUrl: true, precoCentavos: true, estoque: true } },
       },
     });
     editora = {
       limiteAutores,
+      vendeLivros: podeVenderLivros(author.plano),
       autores: autores.map((a) => ({ id: a.id, nome: a.nome, bio: a.bio ?? "", fotoUrl: a.fotoUrl, href: perfilHref(a), fotos: a.fotos, eventos: a.eventos, livros: a.books })),
     };
   }
